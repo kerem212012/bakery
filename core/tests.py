@@ -13,7 +13,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
-from catalog.models import Category, Product, ProductFilterOption
+from catalog.models import Category, Product, ProductFilterOption, ProductImage
 from .calculator import calculate_quote
 from .forms import CalculatorPricingForm, CatalogPromoCardForm
 from .models import (
@@ -2578,6 +2578,69 @@ class AdminDashboardTests(TestCase):
         self.assertEqual(product.price, Decimal("120.00"))
         self.assertEqual(product.display_order, 0)
 
+    def test_custom_product_page_accepts_multiple_gallery_photos(self):
+        admin_user = get_user_model().objects.create_superuser(
+            username="gallery_product_admin",
+            email="gallery-product-admin@example.com",
+            password="test-password",
+        )
+        category = Category.objects.create(name="Gallery product category")
+        self.client.force_login(admin_user)
+
+        def image_upload(name, color):
+            image_buffer = BytesIO()
+            Image.new("RGB", (2, 2), color=color).save(image_buffer, format="PNG")
+            return SimpleUploadedFile(
+                name,
+                image_buffer.getvalue(),
+                content_type="image/png",
+            )
+
+        with TemporaryDirectory() as media_root, override_settings(
+            MEDIA_ROOT=media_root
+        ):
+            response = self.client.post(
+                reverse("admin_section_new", args=("products",)),
+                {
+                    "name": "Product with gallery",
+                    "name_en": "Product with gallery EN",
+                    "category": category.pk,
+                    "description": "",
+                    "description_en": "",
+                    "price": "120.00",
+                    "image_url": "",
+                    "additional_images": [
+                        image_upload("gallery-first.png", "red"),
+                        image_upload("gallery-second.png", "blue"),
+                    ],
+                    "display_order": "1",
+                    "is_active": "on",
+                },
+            )
+
+            product = Product.objects.get(name="Product with gallery")
+            self.assertRedirects(
+                response,
+                reverse("admin_section_edit", args=("products", product.pk)),
+            )
+            self.assertTrue(product.image)
+            self.assertEqual(product.gallery_images.count(), 1)
+
+            edit_response = self.client.get(
+                reverse("admin_section_edit", args=("products", product.pk))
+            )
+            self.assertContains(edit_response, 'multiple')
+            self.assertContains(edit_response, "gallery-second.png")
+
+            detail_response = self.client.get(
+                reverse(
+                    "catalog:product_detail",
+                    args=(category.slug, product.slug),
+                )
+            )
+            self.assertEqual(len(detail_response.context["product_images"]), 2)
+            self.assertContains(detail_response, "data-product-image-choice", count=2)
+
     def test_product_admin_shows_saved_display_numbers(self):
         admin_user = get_user_model().objects.create_superuser(
             username="numbered_products_admin",
@@ -3301,6 +3364,29 @@ class AdminDashboardTests(TestCase):
         self.assertEqual(self.client.get(reverse("admin_dashboard")).status_code, 200)
         self.assertEqual(self.client.get(reverse("manager_dashboard")).status_code, 200)
 
+    def test_calculator_json_initials_render_as_arrays_and_round_trip(self):
+        form = CalculatorPricingForm()
+        json_field_names = (
+            "product_0_sizes_json",
+            "product_0_modifier_groups_json",
+            "product_0_lead_time_rules_json",
+            "payment_methods_json",
+            "discount_rules_json",
+        )
+
+        for name in json_field_names:
+            with self.subTest(field=name):
+                self.assertIsInstance(json.loads(form[name].value()), list)
+
+        data = {
+            name: form[name].value() if form[name].value() is not None else ""
+            for name, field in form.fields.items()
+            if not isinstance(field, forms.ImageField)
+        }
+        submitted_form = CalculatorPricingForm(data=data, pricing=form.pricing_source)
+
+        self.assertTrue(submitted_form.is_valid(), submitted_form.errors)
+
     def test_non_staff_header_does_not_show_management_links(self):
         customer = get_user_model().objects.create_user(
             username="header_customer",
@@ -3345,6 +3431,20 @@ class AdminDashboardTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'data-product-lead-time-rules=""')
+        self.assertContains(response, 'data-configuration-editor="delivery_options"')
+        self.assertContains(response, 'data-configuration-editor="discount_tiers"')
+        self.assertContains(response, "data-product-heading>Товар 1</h3>")
+        self.assertContains(
+            response,
+            'data-product-count aria-live="polite">1 из 30 товаров</p>',
+        )
+        self.assertNotContains(response, "Множители размера для старых настроек")
+        self.assertNotContains(response, "Названия и фото вкусов")
+        self.assertNotContains(response, "Названия и фото форм")
+        self.assertNotContains(response, "Названия и фото покрытий")
+        self.assertContains(response, 'type="hidden" name="size_multiplier_')
+        for option_group in ("flavors", "shapes", "coatings"):
+            self.assertNotContains(response, f'data-option-group="{option_group}"')
         form = response.context["form"]
         data = {
             name: form[name].value() if form[name].value() is not None else ""
@@ -3394,6 +3494,99 @@ class AdminDashboardTests(TestCase):
         self.assertContains(home, 'data-base-price="110"')
         self.assertContains(home, 'data-base-price="45"')
         self.assertContains(home, "Печенье")
+
+    def test_delivery_options_and_volume_discounts_can_be_replaced(self):
+        admin_user = get_user_model().objects.create_superuser(
+            username="dynamic_calculator_admin",
+            email="dynamic-calculator-admin@example.com",
+            password="test-password",
+        )
+        self.client.force_login(admin_user)
+        settings_url = reverse("calculator_settings")
+        form = self.client.get(settings_url).context["form"]
+        data = {
+            name: form[name].value() if form[name].value() is not None else ""
+            for name in form.fields
+            if not isinstance(form.fields[name], forms.ImageField)
+        }
+        data.update(
+            {
+                "delivery_options_json": json.dumps(
+                    [
+                        {
+                            "value": "courier",
+                            "label": "Курьер",
+                            "label_en": "Courier",
+                            "cost": "123",
+                        }
+                    ]
+                ),
+                "discount_tiers_json": json.dumps(
+                    [{"threshold": 10, "percent": 15}]
+                ),
+            }
+        )
+
+        response = self.client.post(settings_url, data)
+
+        self.assertRedirects(response, settings_url)
+        pricing = CalculatorSettings.objects.get(pk=1).pricing
+        self.assertEqual(
+            pricing["delivery_options"],
+            [
+                {
+                    "value": "courier",
+                    "label": "Курьер",
+                    "label_en": "Courier",
+                    "cost": "123",
+                }
+            ],
+        )
+        self.assertEqual(pricing["discount_tiers"], [[10, 15]])
+
+        product = pricing["products"][0]
+        quote = calculate_quote(
+            {
+                "product": product["value"],
+                "quantity": 10,
+                "size": product["sizes"][0]["value"],
+                "modifiers": {
+                    group["value"]: group["options"][0]["value"]
+                    for group in product["modifier_groups"]
+                },
+                "delivery": "courier",
+                "payment": pricing["payment_methods"][0]["value"],
+            },
+            pricing,
+        )
+        self.assertEqual(quote["delivery_cost"], Decimal("123"))
+        self.assertEqual(quote["discount_percent"], 15)
+
+        order_response = self.client.post(
+            reverse("preorder"),
+            {
+                "product": product["value"],
+                "quantity": "10",
+                "size": product["sizes"][0]["value"],
+                "modifiers": json.dumps(
+                    {
+                        group["value"]: group["options"][0]["value"]
+                        for group in product["modifier_groups"]
+                    }
+                ),
+                "delivery": "courier",
+                "payment": pricing["payment_methods"][0]["value"],
+                "name": "Иван",
+                "email": "ivan@example.com",
+                "phone": "+74951234567",
+                "consent_given": "on",
+            },
+        )
+        self.assertRedirects(order_response, "/#calculator")
+        preorder = Preorder.objects.get()
+        self.assertEqual(preorder.delivery_cost, Decimal("123"))
+        self.assertEqual(preorder.configuration["delivery_label"], "Курьер")
+        self.assertEqual(preorder.configuration["delivery_label_en"], "Courier")
 
     def test_calculator_product_photo_can_be_uploaded_and_replaced(self):
         admin_user = get_user_model().objects.create_superuser(

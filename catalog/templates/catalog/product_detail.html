@@ -17,35 +17,16 @@
         <div class="product-main-layout">
             <div class="product-gallery-panel">
                 <div class="product-thumb-column" aria-label="{% if LANGUAGE_CODE == 'en' %}Product image selection{% else %}Выбор фото товара{% endif %}">
-                    <button class="product-thumb is-active" type="button" aria-label="{% if LANGUAGE_CODE == 'en' %}Main image{% else %}Основное фото{% endif %}">
-                        {% if product.display_image_url %}
-                            <img src="{{ product.display_image_url }}" alt="{{ product.localized_name }}">
-                        {% else %}
-                            <span class="thumb-placeholder" aria-hidden="true"></span>
-                        {% endif %}
-                    </button>
-                    <button class="product-thumb" type="button" aria-label="{% if LANGUAGE_CODE == 'en' %}Alternative image{% else %}Другой вариант фото{% endif %}">
-                        {% if product.display_image_url %}
-                            <img src="{{ product.display_image_url }}" alt="{{ product.localized_name }}">
-                        {% else %}
-                            <span class="thumb-placeholder" aria-hidden="true"></span>
-                        {% endif %}
-                    </button>
-                    <button class="product-thumb" type="button" aria-label="{% if LANGUAGE_CODE == 'en' %}Another image{% else %}Ещё вариант фото{% endif %}">
-                        {% if product.display_image_url %}
-                            <img src="{{ product.display_image_url }}" alt="{{ product.localized_name }}">
-                        {% else %}
-                            <span class="thumb-placeholder" aria-hidden="true"></span>
-                        {% endif %}
-                    </button>
-                    <button class="product-thumb" type="button" aria-label="{% if LANGUAGE_CODE == 'en' %}Video preview{% else %}Предпросмотр видео{% endif %}">
-                        <span class="product-video-mark" aria-hidden="true">▶</span>
-                    </button>
+                    {% for image_url in product_images %}
+                        <button class="product-thumb{% if forloop.first %} is-active{% endif %}" type="button" data-product-image-choice="{{ image_url }}" aria-label="{% if LANGUAGE_CODE == 'en' %}Product photo {{ forloop.counter }}{% else %}Фото товара {{ forloop.counter }}{% endif %}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">
+                            <img src="{{ image_url }}" alt="{{ product.localized_name }}">
+                        </button>
+                    {% endfor %}
                 </div>
 
                 <div class="product-image-stage">
-                    {% if product.display_image_url %}
-                        <img src="{{ product.display_image_url }}" alt="{{ product.localized_name }}">
+                    {% if product_images %}
+                        <img src="{{ product_images.0 }}" alt="{{ product.localized_name }}" data-product-image-stage>
                     {% else %}
                         <div class="product-image-placeholder" aria-label="{{ product.localized_name }}"></div>
                     {% endif %}

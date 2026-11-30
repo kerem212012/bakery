@@ -315,7 +315,7 @@ class PreorderForm(forms.Form):
             ("shape", "shape", "shapes"),
             ("coating", "coating", "coatings"),
             ("packaging", "packaging", "packaging"),
-            ("delivery", "delivery", None),
+            ("delivery", "delivery", "deliveries"),
             ("payment", "payment", None),
         ):
             if option_group in option_choices:
@@ -334,7 +334,7 @@ class PreorderForm(forms.Form):
             ("shape", "heart", "shapes"),
             ("coating", "icing", "coatings"),
             ("packaging", "ribbon", "packaging"),
-            ("delivery", "moscow", None),
+            ("delivery", "moscow", "deliveries"),
             ("payment", "organization", None),
         ):
             if option_group not in option_choices:
@@ -2331,6 +2331,8 @@ class CalculatorPricingForm(forms.Form):
     MAX_OPTIONS = 30
     MAX_SIZES = 30
     MAX_MODIFIER_GROUPS = 20
+    MAX_DELIVERY_OPTIONS = 30
+    MAX_DISCOUNT_TIERS = 30
     MAX_DISCOUNT_RULES = 30
 
     def __init__(
@@ -2423,49 +2425,46 @@ class CalculatorPricingForm(forms.Form):
             size_json_name = f"product_{index}_sizes_json"
             modifier_json_name = f"product_{index}_modifier_groups_json"
             lead_time_json_name = f"product_{index}_lead_time_rules_json"
+            product_sizes = [
+                {
+                    "value": size["value"],
+                    "label": size["label"],
+                    "base_price": str(size["base_price"]),
+                }
+                for size in product.get("sizes", [])
+            ]
+            product_modifier_groups = [
+                {
+                    "value": group["value"],
+                    "label": group["label"],
+                    "label_en": group["label_en"],
+                    "options": [
+                        {
+                            "value": option["value"],
+                            "label": option["label"],
+                            "label_en": option["label_en"],
+                            "amount": str(option["amount"]),
+                            "amount_type": option["amount_type"],
+                        }
+                        for option in group["options"]
+                    ],
+                }
+                for group in product.get("modifier_groups", [])
+            ]
+            product_lead_time_rules = product.get("lead_time_rules", [])
             self.fields[size_json_name] = forms.JSONField(
                 required=False,
-                initial=json.dumps(
-                    [
-                        {
-                            "value": size["value"],
-                            "label": size["label"],
-                            "base_price": str(size["base_price"]),
-                        }
-                        for size in product.get("sizes", [])
-                    ],
-                    ensure_ascii=False,
-                ),
+                initial=product_sizes,
                 widget=forms.HiddenInput(attrs={"data-product-sizes": ""}),
             )
             self.fields[modifier_json_name] = forms.JSONField(
                 required=False,
-                initial=json.dumps(
-                    [
-                        {
-                            "value": group["value"],
-                            "label": group["label"],
-                            "label_en": group["label_en"],
-                            "options": [
-                                {
-                                    "value": option["value"],
-                                    "label": option["label"],
-                                    "label_en": option["label_en"],
-                                    "amount": str(option["amount"]),
-                                    "amount_type": option["amount_type"],
-                                }
-                                for option in group["options"]
-                            ],
-                        }
-                        for group in product.get("modifier_groups", [])
-                    ],
-                    ensure_ascii=False,
-                ),
+                initial=product_modifier_groups,
                 widget=forms.HiddenInput(attrs={"data-product-modifiers": ""}),
             )
             self.fields[lead_time_json_name] = forms.JSONField(
                 required=False,
-                initial=json.dumps(product.get("lead_time_rules", []), ensure_ascii=False),
+                initial=product_lead_time_rules,
                 widget=forms.HiddenInput(attrs={"data-product-lead-time-rules": ""}),
             )
             self.product_groups.append(
@@ -2477,87 +2476,118 @@ class CalculatorPricingForm(forms.Form):
                     "sizes_field": self[size_json_name],
                     "modifiers_field": self[modifier_json_name],
                     "lead_time_rules_field": self[lead_time_json_name],
-                    "sizes_json": json.dumps(
-                        json.loads(self.fields[size_json_name].initial),
-                        ensure_ascii=False,
-                    ),
+                    "sizes_json": json.dumps(product_sizes, ensure_ascii=False),
                     "modifiers_json": json.dumps(
-                        json.loads(self.fields[modifier_json_name].initial),
+                        product_modifier_groups,
                         ensure_ascii=False,
                     ),
                     "lead_time_rules_json": json.dumps(
-                        json.loads(self.fields[lead_time_json_name].initial),
+                        product_lead_time_rules,
                         ensure_ascii=False,
                     ),
                 }
             )
+        payment_methods = [
+            {
+                "value": method["value"],
+                "label": method["label"],
+                "label_en": method["label_en"],
+            }
+            for method in pricing["payment_methods"]
+        ]
         self.fields["payment_methods_json"] = forms.JSONField(
             required=False,
-            initial=json.dumps(
-                [
-                    {
-                        "value": method["value"],
-                        "label": method["label"],
-                        "label_en": method["label_en"],
-                    }
-                    for method in pricing["payment_methods"]
-                ],
-                ensure_ascii=False,
-            ),
+            initial=payment_methods,
             widget=forms.HiddenInput(),
         )
+        discount_rules = [
+            {
+                "value": rule["value"],
+                "label": rule["label"],
+                "label_en": rule["label_en"],
+                "trigger": rule["trigger"],
+                "trigger_value": rule["trigger_value"],
+                "amount_type": rule["amount_type"],
+                "amount": str(rule["amount"]),
+            }
+            for rule in pricing["discount_rules"]
+        ]
         self.fields["discount_rules_json"] = forms.JSONField(
             required=False,
-            initial=json.dumps(
-                [
-                    {
-                        "value": rule["value"],
-                        "label": rule["label"],
-                        "label_en": rule["label_en"],
-                        "trigger": rule["trigger"],
-                        "trigger_value": rule["trigger_value"],
-                        "amount_type": rule["amount_type"],
-                        "amount": str(rule["amount"]),
-                    }
-                    for rule in pricing["discount_rules"]
-                ],
-                ensure_ascii=False,
-            ),
+            initial=discount_rules,
+            widget=forms.HiddenInput(),
+        )
+        delivery_options = [
+            {
+                "value": option["value"],
+                "label": option["label"],
+                "label_en": option["label_en"],
+                "cost": str(option["cost"]),
+            }
+            for option in pricing["delivery_options"]
+        ]
+        self.initial_delivery_options = delivery_options
+        self.fields["delivery_options_json"] = forms.JSONField(
+            required=False,
+            initial=delivery_options,
+            widget=forms.HiddenInput(),
+        )
+        discount_tiers = [
+            {"threshold": threshold, "percent": percent}
+            for threshold, percent in pricing["discount_tiers"]
+        ]
+        self.initial_discount_tiers = discount_tiers
+        self.fields["discount_tiers_json"] = forms.JSONField(
+            required=False,
+            initial=discount_tiers,
             widget=forms.HiddenInput(),
         )
         self.configuration_editors = [
             {
+                "key": "delivery_options",
+                "field": self["delivery_options_json"],
+                "items_json": json.dumps(delivery_options, ensure_ascii=False),
+            },
+            {
+                "key": "discount_tiers",
+                "field": self["discount_tiers_json"],
+                "items_json": json.dumps(discount_tiers, ensure_ascii=False),
+            },
+            {
                 "key": "payment_methods",
                 "field": self["payment_methods_json"],
-                "items_json": self.fields["payment_methods_json"].initial,
+                "items_json": json.dumps(payment_methods, ensure_ascii=False),
             },
             {
                 "key": "discount_rules",
                 "field": self["discount_rules_json"],
-                "items_json": self.fields["discount_rules_json"].initial,
+                "items_json": json.dumps(discount_rules, ensure_ascii=False),
             },
         ]
-        for group_key, pricing_key in (
-            ("sizes", "size_multipliers"),
-            ("deliveries", "delivery_costs"),
-        ):
+        self.legacy_delivery_cost_fields = []
+        for value, label in DELIVERY_CHOICES:
+            name = f"delivery_cost_{value}"
+            self._add_price_field(
+                name,
+                f"{label} — cost ({currency})",
+                pricing["delivery_costs"].get(value, 0),
+                minimum=0,
+                decimal_places=2,
+            )
+            self.legacy_delivery_cost_fields.append(self[name])
+
+        for group_key, pricing_key in (("sizes", "size_multipliers"),):
             field_names = []
             for option in options[group_key]:
                 value = option["value"]
-                if group_key == "sizes":
-                    label = (
-                        f'{option["label"]} cm — multiplier'
-                        if english
-                        else f'{option["label"]} см — множитель'
-                    )
-                    minimum = 0
-                    decimal_places = 3
-                    name = f"size_multiplier_{value}"
-                else:
-                    name = f"delivery_cost_{value}"
-                    label = f'{option["label"]} — cost ({currency})'
-                    minimum = 0
-                    decimal_places = 2
+                label = (
+                    f'{option["label"]} cm — multiplier'
+                    if english
+                    else f'{option["label"]} см — множитель'
+                )
+                minimum = 0
+                decimal_places = 3
+                name = f"size_multiplier_{value}"
                 self._add_price_field(
                     name,
                     label,
@@ -2571,7 +2601,6 @@ class CalculatorPricingForm(forms.Form):
                     "Legacy fallback size multipliers",
                     "Множители размера для старых настроек",
                 ),
-                "deliveries": ("Delivery costs", "Стоимость доставки"),
             }
             self.field_groups.append(
                 (group_labels[group_key][0 if english else 1], tuple(field_names))
@@ -2720,7 +2749,7 @@ class CalculatorPricingForm(forms.Form):
                 }
             )
 
-        tier_names = []
+        self.legacy_discount_tier_fields = []
         for index in range(3):
             slot = index + 1
             threshold_name = f"discount_quantity_{slot}"
@@ -2757,10 +2786,9 @@ class CalculatorPricingForm(forms.Form):
                     attrs={"class": "site-content-form-control", "min": 0, "max": 100}
                 ),
             )
-            tier_names.extend((threshold_name, percent_name))
-        self.field_groups.append(
-            ("Bulk discounts" if english else "Скидки за объём", tuple(tier_names))
-        )
+            self.legacy_discount_tier_fields.extend(
+                (self[threshold_name], self[percent_name])
+            )
 
         self.fields["lead_time_days"] = forms.IntegerField(
             label=(
@@ -2916,7 +2944,8 @@ class CalculatorPricingForm(forms.Form):
                     groups_for_validation,
                     index,
                 )
-                product_data["lead_time_rules"] = lead_time_rules
+                if lead_time_rules or previous.get("lead_time_rules"):
+                    product_data["lead_time_rules"] = lead_time_rules
                 products.append(product_data)
         if products:
             cleaned_data["products"] = products
@@ -3031,7 +3060,7 @@ class CalculatorPricingForm(forms.Form):
             group_catalog.extend(submitted_options.values())
             option_catalog[group] = group_catalog
 
-        tiers = []
+        legacy_tiers = []
         for slot in range(1, 4):
             threshold_name = f"discount_quantity_{slot}"
             percent_name = f"discount_percent_{slot}"
@@ -3046,14 +3075,65 @@ class CalculatorPricingForm(forms.Form):
                 self.add_error(threshold_name, message)
                 self.add_error(percent_name, message)
             elif threshold is not None and percent is not None:
-                tiers.append((threshold, percent))
-        if len({threshold for threshold, _ in tiers}) != len(tiers):
+                legacy_tiers.append((threshold, percent))
+        if len({threshold for threshold, _ in legacy_tiers}) != len(legacy_tiers):
             message = (
                 "Discount quantities must be unique."
                 if (get_language() or "").startswith("en")
                 else "Пороговые количества скидок не должны повторяться."
             )
             self.add_error(None, message)
+
+        initial_legacy_tiers = [
+            (tier["threshold"], tier["percent"])
+            for tier in self.initial_discount_tiers[:3]
+        ]
+        legacy_tiers_changed = legacy_tiers != initial_legacy_tiers
+        if self.is_bound and "discount_tiers_json" in self.data:
+            submitted_tier_entries = cleaned_data.get("discount_tiers_json") or []
+            discount_tiers = self._validate_discount_tiers(submitted_tier_entries)
+            if (
+                submitted_tier_entries == self.initial_discount_tiers
+                and legacy_tiers_changed
+            ):
+                discount_tiers = legacy_tiers
+        else:
+            discount_tiers = legacy_tiers
+
+        if self.is_bound and "delivery_options_json" in self.data:
+            submitted_delivery_options = cleaned_data.get("delivery_options_json") or []
+            delivery_options = self._validate_delivery_options(
+                submitted_delivery_options
+            )
+            delivery_options_unchanged = (
+                submitted_delivery_options == self.initial_delivery_options
+            )
+        else:
+            delivery_options = [
+                dict(option) for option in self.initial_delivery_options
+            ]
+            delivery_options_unchanged = True
+
+        initial_delivery_costs = normalize_calculator_pricing(
+            self.pricing_source
+        )["delivery_costs"]
+        if delivery_options_unchanged:
+            for value, _ in DELIVERY_CHOICES:
+                field_name = f"delivery_cost_{value}"
+                legacy_cost = cleaned_data.get(field_name)
+                if (
+                    legacy_cost is not None
+                    and legacy_cost != initial_delivery_costs.get(value)
+                ):
+                    for option in delivery_options:
+                        if option["value"] == value:
+                            option["cost"] = str(legacy_cost)
+                            break
+
+        delivery_costs = {
+            option["value"]: str(option["cost"])
+            for option in delivery_options
+        }
         payment_methods = cleaned_data.get("payment_methods_json") or []
         discount_rules = cleaned_data.get("discount_rules_json") or []
         self._validate_payment_methods(payment_methods)
@@ -3084,12 +3164,10 @@ class CalculatorPricingForm(forms.Form):
                 option["value"]: option["extra"]
                 for option in option_catalog["packaging"]
             },
-            "delivery_costs": {
-                value: str(cleaned_data.get(f"delivery_cost_{value}", 0))
-                for value, _ in DELIVERY_CHOICES
-            },
+            "delivery_options": delivery_options,
+            "delivery_costs": delivery_costs,
             "discount_tiers": [
-                list(tier) for tier in sorted(tiers, reverse=True)
+                list(tier) for tier in sorted(discount_tiers, reverse=True)
             ],
             "lead_time_days": cleaned_data.get("lead_time_days", 1),
             "option_catalog": option_catalog,
@@ -3101,6 +3179,111 @@ class CalculatorPricingForm(forms.Form):
 
     def _add_configuration_error(self, field_name, message):
         self.add_error(field_name, message)
+
+    def _validate_delivery_options(self, options):
+        english = (get_language() or "").startswith("en")
+        if (
+            not isinstance(options, list)
+            or not options
+            or len(options) > self.MAX_DELIVERY_OPTIONS
+        ):
+            self._add_configuration_error(
+                "delivery_options_json",
+                "Keep between 1 and 30 delivery options."
+                if english
+                else "Оставьте от 1 до 30 вариантов доставки.",
+            )
+            return []
+
+        cleaned_options = []
+        seen_values = set()
+        for option in options:
+            if not isinstance(option, dict):
+                self._add_configuration_error(
+                    "delivery_options_json",
+                    "Each delivery option needs a value, names, and a non-negative cost."
+                    if english
+                    else "Для каждого способа доставки укажите значение, названия и неотрицательную стоимость.",
+                )
+                return []
+            value = str(option.get("value", "")).strip()
+            label = str(option.get("label", "")).strip()
+            label_en = str(option.get("label_en", "")).strip()
+            try:
+                cost = Decimal(str(option.get("cost", "")))
+            except (InvalidOperation, TypeError, ValueError):
+                cost = Decimal("-1")
+            if (
+                not value
+                or len(value) > 32
+                or value in seen_values
+                or not (label or label_en)
+                or len(label) > 100
+                or len(label_en) > 100
+                or not cost.is_finite()
+                or cost < 0
+            ):
+                self._add_configuration_error(
+                    "delivery_options_json",
+                    "Each delivery option needs a unique value, names, and a non-negative cost."
+                    if english
+                    else "У каждого варианта доставки должно быть уникальное значение, названия и неотрицательная стоимость.",
+                )
+                return []
+            seen_values.add(value)
+            cleaned_options.append(
+                {
+                    "value": value,
+                    "label": label or label_en,
+                    "label_en": label_en or label,
+                    "cost": str(cost),
+                }
+            )
+        return cleaned_options
+
+    def _validate_discount_tiers(self, tiers):
+        english = (get_language() or "").startswith("en")
+        if not isinstance(tiers, list) or len(tiers) > self.MAX_DISCOUNT_TIERS:
+            self._add_configuration_error(
+                "discount_tiers_json",
+                "You can configure up to 30 volume discount tiers."
+                if english
+                else "Можно настроить не более 30 скидок за объём.",
+            )
+            return []
+
+        cleaned_tiers = []
+        thresholds = set()
+        for tier in tiers:
+            if not isinstance(tier, dict):
+                self._add_configuration_error(
+                    "discount_tiers_json",
+                    "Each discount needs a quantity and a percentage."
+                    if english
+                    else "Для каждой скидки укажите количество и процент.",
+                )
+                return []
+            try:
+                threshold = int(tier.get("threshold", ""))
+                percent = int(tier.get("percent", ""))
+            except (TypeError, ValueError):
+                threshold, percent = 0, -1
+            if (
+                threshold < 1
+                or threshold in thresholds
+                or percent < 0
+                or percent > 100
+            ):
+                self._add_configuration_error(
+                    "discount_tiers_json",
+                    "Discount quantities must be unique and discounts must be 0–100%."
+                    if english
+                    else "Количество для скидок должно быть уникальным, а скидка — от 0 до 100%.",
+                )
+                return []
+            thresholds.add(threshold)
+            cleaned_tiers.append((threshold, percent))
+        return cleaned_tiers
 
     def _validate_product_sizes(self, sizes, product_index):
         if (

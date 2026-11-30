@@ -3,18 +3,21 @@
     const template = document.querySelector("#calculator-product-row-template");
     const addButton = document.querySelector("[data-add-product]");
     const countInput = document.querySelector("#id_product_count");
+    const countStatus = document.querySelector("[data-product-count]");
 
-    if (!editor || !template || !addButton || !countInput) {
+    if (!editor || !template || !addButton || !countInput || !countStatus) {
         return;
     }
 
     const maximumProducts = 30;
+    const english = document.documentElement.lang === "en";
 
     function reindexRows() {
         const rows = [...editor.querySelectorAll("[data-product-row]")];
         rows.forEach((row, index) => {
             row.dataset.productIndex = index;
             const name = row.querySelector("[data-product-name]");
+            const heading = row.querySelector("[data-product-heading]");
             const nameEn = row.querySelector("[data-product-name-en]");
             const price = row.querySelector("[data-product-price]");
             const image = row.querySelector("[data-product-image]");
@@ -46,10 +49,17 @@
 
             const removeButton = row.querySelector("[data-remove-product]");
             removeButton.hidden = index === 0;
+            const productNumber = english ? `Product ${index + 1}` : `Товар ${index + 1}`;
+            heading.textContent = name.value.trim()
+                ? `${productNumber} · ${name.value.trim()}`
+                : productNumber;
         });
 
         countInput.value = String(rows.length);
         addButton.disabled = rows.length >= maximumProducts;
+        countStatus.textContent = english
+            ? `${rows.length} of ${maximumProducts} products`
+            : `${rows.length} из ${maximumProducts} товаров`;
     }
 
     addButton.addEventListener("click", () => {
@@ -77,6 +87,12 @@
         reindexRows();
     });
 
+    editor.addEventListener("input", (event) => {
+        if (event.target.matches("[data-product-name]")) {
+            reindexRows();
+        }
+    });
+
     reindexRows();
 })();
 
@@ -84,29 +100,41 @@
     const english = document.documentElement.lang === "en";
     const labels = english
         ? {
-            size: "Size value", sizeLabel: "Size label", price: "Base price (RUB)",
+            sizeLabel: "Size label", price: "Base price (RUB)",
             group: "Group value", groupLabel: "Group name (Russian)",
-            groupLabelEn: "Group name (English)", option: "Option value",
+            groupLabelEn: "Group name (English)", selectGroup: "Select group type",
+            flavors: "Flavor", shapes: "Shape", coatings: "Coating",
+            packaging: "Packaging", customGroup: "Custom group",
+            customGroupValue: "Custom group value",
+            deliveryValue: "Delivery value", deliveryLabel: "Name (Russian)",
+            deliveryLabelEn: "Name (English)", deliveryCost: "Delivery cost (RUB)",
+            tierThreshold: "Minimum quantity", tierPercent: "Discount (%)",
             optionLabel: "Option name (Russian)", optionLabelEn: "Option name (English)",
             amount: "Price addition", amountType: "Price type", fixed: "RUB",
             percent: "%", addOption: "Add option", remove: "Delete",
             leadTimeCoating: "Coating", selectCoating: "Select coating",
             minQuantity: "Minimum quantity", leadTimeDays: "Production time (days)",
-            paymentValue: "Payment value", paymentLabel: "Name (Russian)",
+            paymentLabel: "Name (Russian)",
             paymentLabelEn: "Name (English)", discountValue: "Rule value",
             trigger: "Trigger", quantity: "Minimum quantity", payment: "Payment method",
             triggerValue: "Trigger value", percentDiscount: "Percent (%)",
         }
         : {
-            size: "Значение размера", sizeLabel: "Название размера", price: "Базовая цена (₽)",
+            sizeLabel: "Название размера", price: "Базовая цена (₽)",
             group: "Значение группы", groupLabel: "Название группы (русский)",
-            groupLabelEn: "Название группы (английский)", option: "Значение опции",
+            groupLabelEn: "Название группы (английский)", selectGroup: "Выберите тип группы",
+            flavors: "Вкус", shapes: "Форма", coatings: "Покрытие",
+            packaging: "Упаковка", customGroup: "Своя группа",
+            customGroupValue: "Своё значение группы",
+            deliveryValue: "Значение доставки", deliveryLabel: "Название (русский)",
+            deliveryLabelEn: "Название (английский)", deliveryCost: "Стоимость доставки (₽)",
+            tierThreshold: "Минимальное количество", tierPercent: "Скидка (%)",
             optionLabel: "Название опции (русский)", optionLabelEn: "Название опции (английский)",
             amount: "Доплата", amountType: "Тип цены", fixed: "₽",
             percent: "%", addOption: "Добавить опцию", remove: "Удалить",
             leadTimeCoating: "Покрытие", selectCoating: "Выберите покрытие",
             minQuantity: "Минимальное количество", leadTimeDays: "Срок изготовления (дней)",
-            paymentValue: "Значение способа оплаты", paymentLabel: "Название (русский)",
+            paymentLabel: "Название (русский)",
             paymentLabelEn: "Название (английский)", discountValue: "Значение правила",
             trigger: "Условие", quantity: "Минимальное количество", payment: "Способ оплаты",
             triggerValue: "Значение условия", percentDiscount: "Скидка (%)",
@@ -135,6 +163,65 @@
         return input;
     }
 
+    function modifierGroupValueField(container, group, onChange) {
+        const standardGroups = ["flavors", "shapes", "coatings", "packaging"];
+        const customValue = "__other__";
+        const wrapper = document.createElement("div");
+        wrapper.className = "site-content-form-field";
+        const label = document.createElement("label");
+        const select = document.createElement("select");
+        select.className = "site-content-form-control";
+        label.textContent = labels.group;
+        label.htmlFor = `calculator-group-${Math.random().toString(36).slice(2)}`;
+        select.id = label.htmlFor;
+
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = labels.selectGroup;
+        select.append(placeholder);
+        standardGroups.forEach((value) => {
+            const option = document.createElement("option");
+            option.value = value;
+            option.textContent = labels[value];
+            select.append(option);
+        });
+        const customOption = document.createElement("option");
+        customOption.value = customValue;
+        customOption.textContent = labels.customGroup;
+        select.append(customOption);
+
+        const customWrapper = document.createElement("div");
+        customWrapper.className = "site-content-form-field";
+        const customLabel = document.createElement("label");
+        const customInput = document.createElement("input");
+        customInput.className = "site-content-form-control";
+        customInput.type = "text";
+        customInput.maxLength = 32;
+        customLabel.textContent = labels.customGroupValue;
+        customLabel.htmlFor = `calculator-custom-group-${Math.random().toString(36).slice(2)}`;
+        customInput.id = customLabel.htmlFor;
+        customInput.value = standardGroups.includes(group.value) ? "" : group.value;
+        customWrapper.append(customLabel, customInput);
+
+        const isStandard = standardGroups.includes(group.value);
+        select.value = isStandard ? group.value : group.value ? customValue : "";
+        customWrapper.hidden = select.value !== customValue;
+        select.addEventListener("change", () => {
+            customWrapper.hidden = select.value !== customValue;
+            group.value = select.value === customValue ? customInput.value : select.value;
+            onChange();
+            if (select.value === customValue) {
+                customInput.focus();
+            }
+        });
+        customInput.addEventListener("input", () => {
+            group.value = customInput.value;
+            onChange();
+        });
+        wrapper.append(label, select);
+        container.append(wrapper, customWrapper);
+    }
+
     function removeButton(container, onRemove) {
         const button = document.createElement("button");
         button.className = "admin-dashboard-site-link";
@@ -142,6 +229,7 @@
         button.textContent = labels.remove;
         button.addEventListener("click", onRemove);
         container.append(button);
+        return button;
     }
 
     function initializeProductPricing(editor) {
@@ -167,11 +255,60 @@
         let sizes = read(sizesInput);
         let groups = read(groupsInput);
         let leadTimeRules = read(leadTimeInput);
+        const generatedSizeValues = new WeakSet();
+        const generatedOptionValues = new WeakSet();
         const save = () => {
             sizesInput.value = JSON.stringify(sizes);
             groupsInput.value = JSON.stringify(groups);
             leadTimeInput.value = JSON.stringify(leadTimeRules);
         };
+
+        function sizeValueFromLabel(size) {
+            const base = size.label
+                .trim()
+                .toLocaleLowerCase()
+                .normalize("NFKC")
+                .replace(/[^\p{L}\p{N}]+/gu, "-")
+                .replace(/^-+|-+$/g, "") || "size";
+            const existingValues = new Set(
+                sizes
+                    .filter((candidate) => candidate !== size)
+                    .map((candidate) => candidate.value),
+            );
+            let value = base;
+            let suffix = 2;
+            while (existingValues.has(value)) {
+                value = `${base}-${suffix}`;
+                suffix += 1;
+            }
+            return value;
+        }
+
+        function optionValueFromLabel(option, group) {
+            const base = (option.label || option.label_en || "")
+                .trim()
+                .toLocaleLowerCase()
+                .normalize("NFKC")
+                .replace(/[^\p{L}\p{N}]+/gu, "-")
+                .replace(/^-+|-+$/g, "")
+                .slice(0, 32);
+            if (!base) {
+                return "";
+            }
+            const existingValues = new Set(
+                (group.options || [])
+                    .filter((candidate) => candidate !== option)
+                    .map((candidate) => candidate.value),
+            );
+            let value = base;
+            let suffix = 2;
+            while (existingValues.has(value)) {
+                const ending = `-${suffix}`;
+                value = `${base.slice(0, 32 - ending.length)}${ending}`;
+                suffix += 1;
+            }
+            return value;
+        }
 
         function renderSizes() {
             sizesList.replaceChildren();
@@ -179,12 +316,11 @@
                 const card = document.createElement("article");
                 card.className = "calculator-option-image-card";
                 const changed = () => save();
-                field(card, labels.size, size.value, "text", (event) => {
-                    size.value = event.target.value;
-                    changed();
-                });
                 field(card, labels.sizeLabel, size.label, "text", (event) => {
                     size.label = event.target.value;
+                    if (generatedSizeValues.has(size)) {
+                        size.value = sizeValueFromLabel(size);
+                    }
                     changed();
                 });
                 field(card, labels.price, size.base_price, "number", (event) => {
@@ -206,8 +342,7 @@
                 const card = document.createElement("article");
                 card.className = "calculator-option-image-card";
                 const changed = () => save();
-                field(card, labels.group, group.value, "text", (event) => {
-                    group.value = event.target.value;
+                modifierGroupValueField(card, group, () => {
                     changed();
                     renderLeadTimeRules();
                 });
@@ -226,18 +361,21 @@
                 (group.options || []).forEach((option, optionIndex) => {
                     const optionCard = document.createElement("div");
                     optionCard.className = "calculator-option-image-card";
-                    field(optionCard, labels.option, option.value, "text", (event) => {
-                        option.value = event.target.value;
+                    field(optionCard, labels.optionLabel, option.label, "text", (event) => {
+                        option.label = event.target.value;
+                        if (generatedOptionValues.has(option)) {
+                            option.value = optionValueFromLabel(option, group);
+                        }
                         changed();
                         renderLeadTimeRules();
                     });
-                    field(optionCard, labels.optionLabel, option.label, "text", (event) => {
-                        option.label = event.target.value;
-                        changed();
-                    });
                     field(optionCard, labels.optionLabelEn, option.label_en, "text", (event) => {
                         option.label_en = event.target.value;
+                        if (generatedOptionValues.has(option)) {
+                            option.value = optionValueFromLabel(option, group);
+                        }
                         changed();
+                        renderLeadTimeRules();
                     });
                     field(
                         optionCard,
@@ -282,9 +420,11 @@
                 addOption.textContent = labels.addOption;
                 addOption.addEventListener("click", () => {
                     group.options = group.options || [];
-                    group.options.push({
+                    const option = {
                         value: "", label: "", label_en: "", amount: "0", amount_type: "fixed",
-                    });
+                    };
+                    generatedOptionValues.add(option);
+                    group.options.push(option);
                     renderGroups();
                     renderLeadTimeRules();
                     save();
@@ -375,15 +515,22 @@
         }
 
         editor.querySelector("[data-add-size]").addEventListener("click", () => {
-            sizes.push({ value: "", label: "", base_price: "0" });
+            const size = { value: "", label: "", base_price: "0" };
+            generatedSizeValues.add(size);
+            sizes.push(size);
             renderSizes();
             save();
         });
         editor.querySelector("[data-add-modifier-group]").addEventListener("click", () => {
-            groups.push({
+            const option = {
+                value: "", label: "", label_en: "", amount: "0", amount_type: "fixed",
+            };
+            const group = {
                 value: "", label: "", label_en: "",
-                options: [{ value: "", label: "", label_en: "", amount: "0", amount_type: "fixed" }],
-            });
+                options: [option],
+            };
+            generatedOptionValues.add(option);
+            groups.push(group);
             renderGroups();
             renderLeadTimeRules();
             save();
@@ -421,14 +568,43 @@
         }
         const sync = () => { hidden.value = JSON.stringify(entries); };
         const isPayment = key === "payment_methods";
+        const isDelivery = key === "delivery_options";
+        const isDiscountTier = key === "discount_tiers";
+        const maximumEntries = isDelivery || isDiscountTier ? 30 : null;
+        let nextPaymentValue = 1;
+        if (isPayment) {
+            entries.forEach((entry) => {
+                const match = /^payment-(\d+)$/.exec(entry.value || "");
+                if (match) {
+                    nextPaymentValue = Math.max(nextPaymentValue, Number(match[1]) + 1);
+                }
+            });
+        }
+        function createPaymentValue() {
+            let value;
+            do {
+                value = `payment-${nextPaymentValue++}`;
+            } while (entries.some((entry) => entry.value === value));
+            return value;
+        }
         function renderEntries() {
             list.replaceChildren();
             entries.forEach((entry, index) => {
             const card = document.createElement("article");
             card.className = "calculator-option-image-card";
             const onInput = () => sync();
-            if (isPayment) {
-                field(card, labels.paymentValue, entry.value, "text", (event) => { entry.value = event.target.value; onInput(); });
+            if (isDelivery) {
+                field(card, labels.deliveryValue, entry.value, "text", (event) => { entry.value = event.target.value; onInput(); });
+                field(card, labels.deliveryLabel, entry.label, "text", (event) => { entry.label = event.target.value; onInput(); });
+                field(card, labels.deliveryLabelEn, entry.label_en, "text", (event) => { entry.label_en = event.target.value; onInput(); });
+                field(card, labels.deliveryCost, entry.cost, "number", (event) => { entry.cost = event.target.value; onInput(); });
+            } else if (isDiscountTier) {
+                const threshold = field(card, labels.tierThreshold, entry.threshold, "number", (event) => { entry.threshold = event.target.value; onInput(); }, 1);
+                threshold.step = "1";
+                const percent = field(card, labels.tierPercent, entry.percent, "number", (event) => { entry.percent = event.target.value; onInput(); });
+                percent.step = "1";
+                percent.max = "100";
+            } else if (isPayment) {
                 field(card, labels.paymentLabel, entry.label, "text", (event) => { entry.label = event.target.value; onInput(); });
                 field(card, labels.paymentLabelEn, entry.label_en, "text", (event) => { entry.label_en = event.target.value; onInput(); });
             } else {
@@ -465,17 +641,38 @@
                 amountType.addEventListener("change", () => { entry.amount_type = amountType.value; onInput(); });
                 card.append(amountType);
             }
-            removeButton(card, () => { entries.splice(index, 1); renderEntries(); sync(); });
+            const deleteButton = removeButton(card, () => {
+                if (isDelivery && entries.length <= 1) {
+                    return;
+                }
+                entries.splice(index, 1);
+                renderEntries();
+                sync();
+                addButton.disabled = maximumEntries !== null && entries.length >= maximumEntries;
+            });
+            deleteButton.hidden = isDelivery && entries.length <= 1;
             list.append(card);
             });
         }
         renderEntries();
-        editor.querySelector("[data-add-configuration-item]").addEventListener("click", () => {
-            entries.push(isPayment
-                ? { value: "", label: "", label_en: "" }
-                : { value: "", label: "", label_en: "", trigger: "quantity", trigger_value: "", amount_type: "percent", amount: "0" });
+        const addButton = editor.querySelector("[data-add-configuration-item]");
+        addButton.disabled = maximumEntries !== null && entries.length >= maximumEntries;
+        addButton.addEventListener("click", () => {
+            if (maximumEntries !== null && entries.length >= maximumEntries) {
+                return;
+            }
+            if (isDelivery) {
+                entries.push({ value: "", label: "", label_en: "", cost: "0" });
+            } else if (isDiscountTier) {
+                entries.push({ threshold: "", percent: "0" });
+            } else if (isPayment) {
+                entries.push({ value: createPaymentValue(), label: "", label_en: "" });
+            } else {
+                entries.push({ value: "", label: "", label_en: "", trigger: "quantity", trigger_value: "", amount_type: "percent", amount: "0" });
+            }
             renderEntries();
             sync();
+            addButton.disabled = maximumEntries !== null && entries.length >= maximumEntries;
         });
         sync();
     });
@@ -527,6 +724,17 @@
                 });
 
                 const removeButton = row.querySelector("[data-remove-option]");
+                if (!removeButton.dataset.removeBound) {
+                    removeButton.dataset.removeBound = "true";
+                    removeButton.addEventListener("click", () => {
+                        if (editor.querySelectorAll("[data-option-row]").length <= 1) {
+                            return;
+                        }
+
+                        removeButton.closest("[data-option-row]").remove();
+                        reindexRows();
+                    });
+                }
                 removeButton.hidden = rows.length <= 1;
             });
 
@@ -553,16 +761,6 @@
             editor.append(row);
             reindexRows();
             row.querySelector('[data-option-input="label"]').focus();
-        });
-
-        editor.addEventListener("click", (event) => {
-            const removeButton = event.target.closest("[data-remove-option]");
-            if (!removeButton) {
-                return;
-            }
-
-            removeButton.closest("[data-option-row]").remove();
-            reindexRows();
         });
 
         reindexRows();

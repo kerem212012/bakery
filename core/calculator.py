@@ -139,13 +139,79 @@ def normalize_calculator_pricing(pricing=None):
         ("flavor_additions", FLAVOR_ADDITIONS),
         ("coating_additions", COATING_ADDITIONS),
         ("packaging_additions", PACKAGING_ADDITIONS),
-        ("delivery_costs", DELIVERY_COSTS),
     ):
         values = source.get(key, {})
         result[key] = {
             option: Decimal(str(values.get(option, default)))
             for option, default in defaults.items()
         }
+    legacy_delivery_costs = source.get("delivery_costs", {})
+    if not isinstance(legacy_delivery_costs, dict):
+        legacy_delivery_costs = {}
+    raw_delivery_options = source.get("delivery_options")
+    if not isinstance(raw_delivery_options, list):
+        raw_delivery_options = [
+            {
+                "value": value,
+                "label": label,
+                "label_en": ENGLISH_CHOICES["delivery"].get(value, label),
+                "cost": legacy_delivery_costs.get(value, DELIVERY_COSTS[value]),
+            }
+            for value, label in DELIVERY_CHOICES
+        ]
+    delivery_options = []
+    seen_delivery_values = set()
+    for option in raw_delivery_options:
+        if not isinstance(option, dict):
+            continue
+        value = str(option.get("value", "")).strip()
+        label = str(option.get("label", "")).strip()
+        label_en = str(option.get("label_en", "")).strip()
+        if (
+            not value
+            or len(value) > 32
+            or value in seen_delivery_values
+            or not (label or label_en)
+            or len(label) > 100
+            or len(label_en) > 100
+        ):
+            continue
+        try:
+            cost = Decimal(
+                str(
+                    option.get(
+                        "cost",
+                        legacy_delivery_costs.get(value, DELIVERY_COSTS.get(value, 0)),
+                    )
+                )
+            )
+        except (InvalidOperation, TypeError, ValueError):
+            continue
+        if not cost.is_finite() or cost < 0:
+            continue
+        seen_delivery_values.add(value)
+        delivery_options.append(
+            {
+                "value": value,
+                "label": label or label_en,
+                "label_en": label_en or label,
+                "cost": cost,
+            }
+        )
+    if not delivery_options:
+        delivery_options = [
+            {
+                "value": value,
+                "label": label,
+                "label_en": ENGLISH_CHOICES["delivery"].get(value, label),
+                "cost": DELIVERY_COSTS[value],
+            }
+            for value, label in DELIVERY_CHOICES
+        ]
+    result["delivery_options"] = delivery_options
+    result["delivery_costs"] = {
+        option["value"]: option["cost"] for option in delivery_options
+    }
     option_catalog = source.get("option_catalog")
     default_catalog = _default_calculator_option_catalog(result)
     if not isinstance(option_catalog, dict):
@@ -608,8 +674,12 @@ def localized_calculator_options(pricing=None):
             if option["active"]
         ),
         "deliveries": tuple(
-            {"value": value, "label": label, "cost": pricing["delivery_costs"][value]}
-            for value, label in DELIVERY_CHOICES
+            {
+                **option,
+                "label_ru": option["label"],
+                "label": option["label_en"] if english else option["label"],
+            }
+            for option in pricing["delivery_options"]
         ),
         "payments": tuple(
             {
@@ -623,7 +693,6 @@ def localized_calculator_options(pricing=None):
         return options
 
     choice_groups = {
-        "deliveries": "delivery",
         "payments": "payment",
     }
     return {

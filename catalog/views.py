@@ -520,12 +520,19 @@ def product_detail(request, category_slug, product_slug):
         .exclude(pk=product.pk)
         .order_by("display_order", "name")[:4]
     )
+    product_images = (
+        [product.display_image_url] if product.display_image_url else []
+    )
+    product_images.extend(
+        image.image.url for image in product.gallery_images.all()
+    )
     return render(
         request,
         "catalog/product_detail.html",
         {
             "category": category,
             "product": product,
+            "product_images": product_images,
             "related_products": related_products,
             "is_favorite": product.pk in get_favorite_ids(request),
         },

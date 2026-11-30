@@ -81,6 +81,19 @@
             });
         });
 
+        const productImageStage = document.querySelector("[data-product-image-stage]");
+        document.querySelectorAll("[data-product-image-choice]").forEach((button) => {
+            button.addEventListener("click", () => {
+                if (!productImageStage) return;
+                productImageStage.src = button.dataset.productImageChoice;
+                document.querySelectorAll("[data-product-image-choice]").forEach((choice) => {
+                    const isActive = choice === button;
+                    choice.classList.toggle("is-active", isActive);
+                    choice.setAttribute("aria-pressed", String(isActive));
+                });
+            });
+        });
+
         const deliverySelect = document.querySelector("[data-cart-delivery-select]");
         if (deliverySelect) {
             const updateCartTotal = () => {

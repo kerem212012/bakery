@@ -46,6 +46,15 @@
                                     {% if field.name == "image" and object.image %}
                                         <img class="site-content-editor-preview" src="{{ object.display_image_url|default:object.image.url }}" alt="">
                                     {% endif %}
+                                    {% if field.name == "additional_images" and object %}
+                                        <div class="site-content-editor-gallery">
+                                            {% for gallery_image in object.gallery_images.all %}
+                                                <a href="{{ gallery_image.image.url }}" target="_blank" rel="noopener noreferrer">
+                                                    <img class="site-content-editor-preview" src="{{ gallery_image.image.url }}" alt="">
+                                                </a>
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
                                 </div>
                             {% endif %}
                         {% endfor %}

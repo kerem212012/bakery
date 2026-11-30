@@ -1,10 +1,39 @@
 from django import forms
+from django.core.validators import FileExtensionValidator
 from django.utils.translation import get_language
 
-from .models import Category, Product, ProductFilterOption
+from .models import Category, Product, ProductFilterOption, ProductImage
+
+
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleImageField(forms.ImageField):
+    widget = MultipleFileInput
+
+    def clean(self, data, initial=None):
+        if data in self.empty_values:
+            return []
+        if not isinstance(data, (list, tuple)):
+            data = [data]
+        cleaned_images = []
+        for image in data:
+            cleaned_images.append(super().clean(image, initial))
+        return cleaned_images
 
 
 class ProductEditorForm(forms.ModelForm):
+    additional_images = MultipleImageField(
+        required=False,
+        validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp"])],
+        widget=MultipleFileInput(
+            attrs={
+                "class": "site-content-form-control",
+                "accept": "image/jpeg,image/png,image/webp",
+            }
+        ),
+    )
     display_order = forms.IntegerField(
         min_value=1,
         widget=forms.NumberInput(
@@ -77,9 +106,19 @@ class ProductEditorForm(forms.ModelForm):
             "display_order": "Display number" if english else "Номер отображения",
             "is_active": "Published" if english else "Опубликован",
             "is_featured": "Featured" if english else "Популярный товар",
+            "additional_images": (
+                "Additional product photos"
+                if english
+                else "Дополнительные фото товара"
+            ),
         }
         for field_name, label in labels.items():
             self.fields[field_name].label = label
+        self.fields["additional_images"].help_text = (
+            "Select one or more photos to add to the product gallery."
+            if english
+            else "Выберите одно или несколько фото для галереи товара."
+        )
         if self.instance.pk:
             self.initial["display_order"] = self.instance.display_order + 1
         else:
@@ -137,6 +176,18 @@ class ProductEditorForm(forms.ModelForm):
         if commit:
             product.save()
             self.save_m2m()
+            uploaded_images = list(self.cleaned_data.get("additional_images") or [])
+            if uploaded_images:
+                if not product.image and not product.image_url:
+                    product.image = uploaded_images.pop(0)
+                    product.save(update_fields=("image",))
+                next_order = product.gallery_images.count()
+                for offset, image in enumerate(uploaded_images):
+                    ProductImage.objects.create(
+                        product=product,
+                        image=image,
+                        display_order=next_order + offset,
+                    )
         return product
 
 

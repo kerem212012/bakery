@@ -222,8 +222,16 @@ def _format_order_configuration(configuration, language_code):
         ):
             if field_name not in configuration:
                 continue
-            value = dict(choices).get(configuration[field_name], configuration[field_name])
-            if english:
+            value = dict(choices).get(
+                configuration[field_name],
+                configuration[field_name],
+            )
+            delivery_label = configuration.get(
+                "delivery_label_en" if english else "delivery_label"
+            )
+            if field_name == "delivery" and delivery_label:
+                value = delivery_label
+            elif english:
                 value = ENGLISH_CHOICES.get(field_name, {}).get(value, value)
             order_details.append(
                 {
@@ -414,7 +422,16 @@ def calculator_settings(request):
             "field_groups": [
                 (title, [form[name] for name in field_names])
                 for title, field_names in form.field_groups
+                if not all(name.startswith("size_multiplier_") for name in field_names)
             ],
+            "legacy_size_multiplier_fields": [
+                form[name]
+                for _, field_names in form.field_groups
+                for name in field_names
+                if name.startswith("size_multiplier_")
+            ],
+            "legacy_delivery_cost_fields": form.legacy_delivery_cost_fields,
+            "legacy_discount_tier_fields": form.legacy_discount_tier_fields,
             "product_groups": [
                 {
                     "index": group["index"],
@@ -453,6 +470,7 @@ def calculator_settings(request):
                     ],
                 }
                 for group in form.option_image_groups
+                if group["key"] == "packaging"
             ],
         },
     )
@@ -2627,9 +2645,13 @@ def manager_order_contract_draft(request, order_id):
                 configuration,
                 request.LANGUAGE_CODE,
             ),
-            "delivery_label": dict(
-                localized_choices(DELIVERY_CHOICES, "delivery")
-            ).get(configuration.get("delivery"), "—"),
+            "delivery_label": configuration.get(
+                "delivery_label_en" if english else "delivery_label"
+            )
+            or dict(localized_choices(DELIVERY_CHOICES, "delivery")).get(
+                configuration.get("delivery"),
+                "—",
+            ),
             "payment_label": dict(
                 localized_choices(PAYMENT_CHOICES, "payment")
             ).get(configuration.get("payment"), "—"),
@@ -2836,7 +2858,7 @@ def home(request):
                 group["value"]: group["options"][0]["value"]
                 for group in calculator_options["products"][0]["modifier_groups"]
             },
-            "delivery": "moscow",
+            "delivery": calculator_options["deliveries"][0]["value"],
             "payment": calculator_options["payments"][0]["value"],
         },
         calculator_pricing,
@@ -2853,7 +2875,7 @@ def home(request):
                 (option["value"], option["label"])
                 for option in calculator_options[group]
             )
-            for group in ("flavors", "shapes", "coatings", "packaging")
+            for group in ("flavors", "shapes", "coatings", "packaging", "deliveries")
         },
         pricing=calculator_pricing,
     )
@@ -2873,6 +2895,13 @@ def home(request):
             )
         }
         configuration["modifiers"] = preorder_form.cleaned_data["modifiers"]
+        selected_delivery = next(
+            option
+            for option in calculator_options["deliveries"]
+            if option["value"] == configuration["delivery"]
+        )
+        configuration["delivery_label"] = selected_delivery["label_ru"]
+        configuration["delivery_label_en"] = selected_delivery["label_en"]
         selected_product = next(
             option
             for option in calculator_options["products"]

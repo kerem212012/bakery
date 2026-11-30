@@ -1,3 +1,4 @@
+from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.utils.text import slugify
 from django.utils.translation import get_language
@@ -99,6 +100,23 @@ class Product(SluggedModel):
     @property
     def display_image_url(self):
         return self.image.url if self.image else self.image_url
+
+
+class ProductImage(models.Model):
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name="gallery_images",
+    )
+    image = models.ImageField(
+        "Фото товара",
+        upload_to="catalog/products/gallery/",
+        validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp"])],
+    )
+    display_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ("display_order", "pk")
 
 
 class ProductFilterOption(models.Model):
