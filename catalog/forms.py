@@ -107,17 +107,17 @@ class ProductEditorForm(forms.ModelForm):
             "is_active": "Published" if english else "Опубликован",
             "is_featured": "Featured" if english else "Популярный товар",
             "additional_images": (
-                "Additional product photos"
+                "Product photos (first becomes main)"
                 if english
-                else "Дополнительные фото товара"
+                else "Фото товара (первое станет главным)"
             ),
         }
         for field_name, label in labels.items():
             self.fields[field_name].label = label
         self.fields["additional_images"].help_text = (
-            "Select one or more photos to add to the product gallery."
+            "The first uploaded photo becomes the main photo. The previous main photo stays in the gallery."
             if english
-            else "Выберите одно или несколько фото для галереи товара."
+            else "Первое загруженное фото станет главным. Прежнее главное фото останется в галерее."
         )
         if self.instance.pk:
             self.initial["display_order"] = self.instance.display_order + 1
@@ -171,6 +171,11 @@ class ProductEditorForm(forms.ModelForm):
         self.fields["image"].widget.attrs["accept"] = "image/jpeg,image/png,image/webp"
 
     def save(self, commit=True):
+        previous_image_name = (
+            self.instance.image.name
+            if self.instance.pk and self.instance.image
+            else ""
+        )
         product = super().save(commit=False)
         product.display_order -= 1
         if commit:
@@ -178,10 +183,30 @@ class ProductEditorForm(forms.ModelForm):
             self.save_m2m()
             uploaded_images = list(self.cleaned_data.get("additional_images") or [])
             if uploaded_images:
-                if not product.image and not product.image_url:
+                next_order = product.gallery_images.count()
+                main_image_was_uploaded = bool(self.files.get("image"))
+                main_image_was_cleared = bool(self.data.get("image-clear"))
+                if (
+                    previous_image_name
+                    and not main_image_was_cleared
+                    and previous_image_name != product.image.name
+                ):
+                    ProductImage.objects.create(
+                        product=product,
+                        image=previous_image_name,
+                        display_order=next_order,
+                    )
+                    next_order += 1
+                if not main_image_was_uploaded:
+                    if previous_image_name == product.image.name and previous_image_name:
+                        ProductImage.objects.create(
+                            product=product,
+                            image=previous_image_name,
+                            display_order=next_order,
+                        )
+                        next_order += 1
                     product.image = uploaded_images.pop(0)
                     product.save(update_fields=("image",))
-                next_order = product.gallery_images.count()
                 for offset, image in enumerate(uploaded_images):
                     ProductImage.objects.create(
                         product=product,
