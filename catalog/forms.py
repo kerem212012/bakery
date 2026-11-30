@@ -24,6 +24,11 @@ class MultipleImageField(forms.ImageField):
 
 
 class ProductEditorForm(forms.ModelForm):
+    remove_gallery_image = forms.ModelChoiceField(
+        queryset=ProductImage.objects.none(),
+        required=False,
+        widget=forms.HiddenInput(),
+    )
     additional_images = MultipleImageField(
         required=False,
         validators=[FileExtensionValidator(["jpg", "jpeg", "png", "webp"])],
@@ -114,6 +119,11 @@ class ProductEditorForm(forms.ModelForm):
         }
         for field_name, label in labels.items():
             self.fields[field_name].label = label
+        self.fields["remove_gallery_image"].queryset = (
+            ProductImage.objects.filter(product=self.instance)
+            if self.instance.pk
+            else ProductImage.objects.none()
+        )
         self.fields["additional_images"].help_text = (
             "The first uploaded photo becomes the main photo. The previous main photo stays in the gallery."
             if english
@@ -213,6 +223,15 @@ class ProductEditorForm(forms.ModelForm):
                         image=image,
                         display_order=next_order + offset,
                     )
+            image_to_remove = self.cleaned_data.get("remove_gallery_image")
+            if image_to_remove:
+                image_name = image_to_remove.image.name
+                image_to_remove.delete()
+                if (
+                    not Product.objects.filter(image=image_name).exists()
+                    and not ProductImage.objects.filter(image=image_name).exists()
+                ):
+                    image_to_remove.image.storage.delete(image_name)
         return product
 
 

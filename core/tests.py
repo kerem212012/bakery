@@ -2660,6 +2660,34 @@ class AdminDashboardTests(TestCase):
             self.assertContains(edit_response, 'multiple')
             self.assertContains(edit_response, "gallery-first.png")
             self.assertContains(edit_response, "gallery-second.png")
+            self.assertContains(edit_response, "Удалить фото")
+
+            image_to_remove = product.gallery_images.get(
+                image__contains="gallery-first.png"
+            )
+            removed_image_name = image_to_remove.image.name
+            self.assertTrue(image_to_remove.image.storage.exists(removed_image_name))
+            delete_response = self.client.post(
+                reverse("admin_section_edit", args=("products", product.pk)),
+                {
+                    "name": product.name,
+                    "name_en": product.name_en,
+                    "category": category.pk,
+                    "description": product.description,
+                    "description_en": product.description_en,
+                    "price": str(product.price),
+                    "image_url": product.image_url,
+                    "remove_gallery_image": image_to_remove.pk,
+                    "display_order": "1",
+                    "is_active": "on",
+                },
+            )
+            self.assertRedirects(
+                delete_response,
+                reverse("admin_section_edit", args=("products", product.pk)),
+            )
+            self.assertFalse(image_to_remove.image.storage.exists(removed_image_name))
+            self.assertEqual(product.gallery_images.count(), 1)
 
             detail_response = self.client.get(
                 reverse(
@@ -2667,8 +2695,8 @@ class AdminDashboardTests(TestCase):
                     args=(category.slug, product.slug),
                 )
             )
-            self.assertEqual(len(detail_response.context["product_images"]), 3)
-            self.assertContains(detail_response, "data-product-image-choice", count=3)
+            self.assertEqual(len(detail_response.context["product_images"]), 2)
+            self.assertContains(detail_response, "data-product-image-choice", count=2)
 
     def test_product_admin_shows_saved_display_numbers(self):
         admin_user = get_user_model().objects.create_superuser(

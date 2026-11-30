@@ -33,11 +33,12 @@
         {% if form %}
             <form class="site-content-editor" method="post" enctype="multipart/form-data">
                 {% csrf_token %}
+                {% if section == "products" %}{{ form.remove_gallery_image }}{% endif %}
                 {% if form.non_field_errors %}<div class="site-content-form-errors">{{ form.non_field_errors }}</div>{% endif %}
                 <div class="site-content-form-section">
                     <div class="site-content-form-grid">
                         {% for field in form %}
-                            {% if field.field.widget.input_type != "checkbox" or field.name == "filter_options" %}
+                            {% if field.name != "remove_gallery_image" and field.field.widget.input_type != "checkbox" or field.name == "filter_options" %}
                                 <div class="site-content-form-field{% if field.field.widget.input_type == 'file' or field.name == 'filter_options' %} site-content-form-field-wide{% endif %}"{% if section == "filters" and field.name == "description" or section == "filters" and field.name == "description_en" %} data-filter-description-field{% if not form.show_filter_descriptions %} hidden style="display:none"{% endif %}{% endif %}>
                                     <label for="{{ field.id_for_label }}">{{ field.label }}</label>
                                     {{ field }}
@@ -49,9 +50,12 @@
                                     {% if field.name == "additional_images" and object %}
                                         <div class="site-content-editor-gallery">
                                             {% for gallery_image in object.gallery_images.all %}
-                                                <a href="{{ gallery_image.image.url }}" target="_blank" rel="noopener noreferrer">
-                                                    <img class="site-content-editor-preview" src="{{ gallery_image.image.url }}" alt="">
-                                                </a>
+                                                <div>
+                                                    <a href="{{ gallery_image.image.url }}" target="_blank" rel="noopener noreferrer">
+                                                        <img class="site-content-editor-preview" src="{{ gallery_image.image.url }}" alt="">
+                                                    </a>
+                                                    <button class="admin-dashboard-site-link" type="submit" name="remove_gallery_image" value="{{ gallery_image.pk }}">{% if LANGUAGE_CODE == 'en' %}Delete photo{% else %}Удалить фото{% endif %}</button>
+                                                </div>
                                             {% endfor %}
                                         </div>
                                     {% endif %}
