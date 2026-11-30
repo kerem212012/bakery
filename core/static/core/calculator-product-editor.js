@@ -106,7 +106,7 @@
             flavors: "Flavor", shapes: "Shape", coatings: "Coating",
             packaging: "Packaging", customGroup: "Custom group",
             customGroupValue: "Custom group value",
-            deliveryValue: "Delivery value", deliveryLabel: "Name (Russian)",
+            deliveryLabel: "Name (Russian)",
             deliveryLabelEn: "Name (English)", deliveryCost: "Delivery cost (RUB)",
             tierThreshold: "Minimum quantity", tierPercent: "Discount (%)",
             optionLabel: "Option name (Russian)", optionLabelEn: "Option name (English)",
@@ -126,7 +126,7 @@
             flavors: "Вкус", shapes: "Форма", coatings: "Покрытие",
             packaging: "Упаковка", customGroup: "Своя группа",
             customGroupValue: "Своё значение группы",
-            deliveryValue: "Значение доставки", deliveryLabel: "Название (русский)",
+            deliveryLabel: "Название (русский)",
             deliveryLabelEn: "Название (английский)", deliveryCost: "Стоимость доставки (₽)",
             tierThreshold: "Минимальное количество", tierPercent: "Скидка (%)",
             optionLabel: "Название опции (русский)", optionLabelEn: "Название опции (английский)",
@@ -572,11 +572,20 @@
         const isDiscountTier = key === "discount_tiers";
         const maximumEntries = isDelivery || isDiscountTier ? 30 : null;
         let nextPaymentValue = 1;
+        let nextDeliveryValue = 1;
         if (isPayment) {
             entries.forEach((entry) => {
                 const match = /^payment-(\d+)$/.exec(entry.value || "");
                 if (match) {
                     nextPaymentValue = Math.max(nextPaymentValue, Number(match[1]) + 1);
+                }
+            });
+        }
+        if (isDelivery) {
+            entries.forEach((entry) => {
+                const match = /^delivery-(\d+)$/.exec(entry.value || "");
+                if (match) {
+                    nextDeliveryValue = Math.max(nextDeliveryValue, Number(match[1]) + 1);
                 }
             });
         }
@@ -587,6 +596,13 @@
             } while (entries.some((entry) => entry.value === value));
             return value;
         }
+        function createDeliveryValue() {
+            let value;
+            do {
+                value = `delivery-${nextDeliveryValue++}`;
+            } while (entries.some((entry) => entry.value === value));
+            return value;
+        }
         function renderEntries() {
             list.replaceChildren();
             entries.forEach((entry, index) => {
@@ -594,7 +610,6 @@
             card.className = "calculator-option-image-card";
             const onInput = () => sync();
             if (isDelivery) {
-                field(card, labels.deliveryValue, entry.value, "text", (event) => { entry.value = event.target.value; onInput(); });
                 field(card, labels.deliveryLabel, entry.label, "text", (event) => { entry.label = event.target.value; onInput(); });
                 field(card, labels.deliveryLabelEn, entry.label_en, "text", (event) => { entry.label_en = event.target.value; onInput(); });
                 field(card, labels.deliveryCost, entry.cost, "number", (event) => { entry.cost = event.target.value; onInput(); });
@@ -662,7 +677,7 @@
                 return;
             }
             if (isDelivery) {
-                entries.push({ value: "", label: "", label_en: "", cost: "0" });
+                entries.push({ value: createDeliveryValue(), label: "", label_en: "", cost: "0" });
             } else if (isDiscountTier) {
                 entries.push({ threshold: "", percent: "0" });
             } else if (isPayment) {

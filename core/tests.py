@@ -3519,6 +3519,12 @@ class AdminDashboardTests(TestCase):
         self.assertContains(response, 'data-product-lead-time-rules=""')
         self.assertContains(response, 'data-configuration-editor="delivery_options"')
         self.assertContains(response, 'data-configuration-editor="discount_tiers"')
+        self.assertNotContains(response, "Значение доставки")
+        rendered_settings = response.content.decode()
+        self.assertLess(
+            rendered_settings.index('data-add-product'),
+            rendered_settings.index('data-configuration-editor="discount_tiers"'),
+        )
         self.assertContains(response, "data-product-heading>Товар 1</h3>")
         self.assertContains(
             response,

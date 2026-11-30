@@ -83,15 +83,28 @@
                     <button class="admin-dashboard-site-link" type="button" data-add-product>{% if LANGUAGE_CODE == 'en' %}Add product{% else %}Добавить товар{% endif %}</button>
                     <p class="calculator-product-count" data-product-count aria-live="polite">{% if LANGUAGE_CODE == 'en' %}{{ product_groups|length }} of 30 products{% else %}{{ product_groups|length }} из 30 товаров{% endif %}</p>
                 </div>
+                {% for editor in configuration_editors %}
+                    {% if editor.key == 'discount_tiers' %}
+                        <section class="site-content-form-section" data-configuration-editor="{{ editor.key }}">
+                            {{ editor.field }}
+                            {{ editor.field.errors }}
+                            <h3>{% if LANGUAGE_CODE == 'en' %}Volume discounts{% else %}Скидки за объём{% endif %}</h3>
+                            <div data-configuration-items></div>
+                            <button class="admin-dashboard-site-link" type="button" data-add-configuration-item>{% if LANGUAGE_CODE == 'en' %}Add{% else %}Добавить{% endif %}</button>
+                        </section>
+                    {% endif %}
+                {% endfor %}
             </section>
             {% for editor in configuration_editors %}
-                <section class="site-content-form-section" data-configuration-editor="{{ editor.key }}">
-                    {{ editor.field }}
-                    {{ editor.field.errors }}
-                    <h2>{% if editor.key == 'delivery_options' %}{% if LANGUAGE_CODE == 'en' %}Delivery costs{% else %}Стоимость доставки{% endif %}{% elif editor.key == 'discount_tiers' %}{% if LANGUAGE_CODE == 'en' %}Volume discounts{% else %}Скидки за объём{% endif %}{% elif editor.key == 'payment_methods' %}{% if LANGUAGE_CODE == 'en' %}Payment methods{% else %}Способы оплаты{% endif %}{% else %}{% if LANGUAGE_CODE == 'en' %}Discount rules{% else %}Правила скидок{% endif %}{% endif %}</h2>
-                    <div data-configuration-items></div>
-                    <button class="admin-dashboard-site-link" type="button" data-add-configuration-item>{% if LANGUAGE_CODE == 'en' %}Add{% else %}Добавить{% endif %}</button>
-                </section>
+                {% if editor.key != 'discount_tiers' %}
+                    <section class="site-content-form-section" data-configuration-editor="{{ editor.key }}">
+                        {{ editor.field }}
+                        {{ editor.field.errors }}
+                        <h2>{% if editor.key == 'delivery_options' %}{% if LANGUAGE_CODE == 'en' %}Delivery costs{% else %}Стоимость доставки{% endif %}{% elif editor.key == 'payment_methods' %}{% if LANGUAGE_CODE == 'en' %}Payment methods{% else %}Способы оплаты{% endif %}{% else %}{% if LANGUAGE_CODE == 'en' %}Discount rules{% else %}Правила скидок{% endif %}{% endif %}</h2>
+                        <div data-configuration-items></div>
+                        <button class="admin-dashboard-site-link" type="button" data-add-configuration-item>{% if LANGUAGE_CODE == 'en' %}Add{% else %}Добавить{% endif %}</button>
+                    </section>
+                {% endif %}
             {% endfor %}
             {% for title, fields in field_groups %}
                 <section class="site-content-form-section">
@@ -213,6 +226,6 @@
                 <button class="admin-dashboard-site-link" type="button" data-remove-option>{% if LANGUAGE_CODE == 'en' %}Delete option{% else %}Удалить опцию{% endif %}</button>
             </article>
         </template>
-        <script src="{% static 'core/calculator-product-editor.js' %}?v=9" defer></script>
+        <script src="{% static 'core/calculator-product-editor.js' %}?v=10" defer></script>
     </section>
 {% endblock %}
