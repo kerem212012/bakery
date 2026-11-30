@@ -1,5 +1,6 @@
 from django import forms
 from django.core.validators import FileExtensionValidator
+from django.db.models import Max
 from django.utils.translation import get_language
 
 from .models import Category, Product, ProductFilterOption, ProductImage
@@ -39,13 +40,6 @@ class ProductEditorForm(forms.ModelForm):
             }
         ),
     )
-    display_order = forms.IntegerField(
-        min_value=1,
-        widget=forms.NumberInput(
-            attrs={"class": "site-content-form-control", "min": 1}
-        ),
-    )
-
     class Meta:
         model = Product
         fields = (
@@ -58,7 +52,6 @@ class ProductEditorForm(forms.ModelForm):
             "image",
             "image_url",
             "filter_options",
-            "display_order",
             "is_active",
             "is_featured",
         )
@@ -84,9 +77,6 @@ class ProductEditorForm(forms.ModelForm):
             "filter_options": forms.CheckboxSelectMultiple(
                 attrs={"class": "site-content-filter-options"}
             ),
-            "display_order": forms.NumberInput(
-                attrs={"class": "site-content-form-control", "min": 1}
-            ),
             "is_active": forms.CheckboxInput(
                 attrs={"class": "site-content-form-checkbox"}
             ),
@@ -108,13 +98,12 @@ class ProductEditorForm(forms.ModelForm):
             "image": "Product photo" if english else "Фото товара",
             "image_url": "Photo URL (optional)" if english else "Ссылка на фото (необязательно)",
             "filter_options": "Filter options" if english else "Параметры фильтров",
-            "display_order": "Display number" if english else "Номер отображения",
             "is_active": "Published" if english else "Опубликован",
             "is_featured": "Featured" if english else "Популярный товар",
             "additional_images": (
-                "Product photos (first becomes main)"
+                "Additional product photos"
                 if english
-                else "Фото товара (первое станет главным)"
+                else "Дополнительные фото товара"
             ),
         }
         for field_name, label in labels.items():
@@ -125,14 +114,10 @@ class ProductEditorForm(forms.ModelForm):
             else ProductImage.objects.none()
         )
         self.fields["additional_images"].help_text = (
-            "The first uploaded photo becomes the main photo. The previous main photo stays in the gallery."
+            "Uploaded photos are added to the end of the gallery. The main photo is unchanged."
             if english
-            else "Первое загруженное фото станет главным. Прежнее главное фото останется в галерее."
+            else "Загруженные фото добавятся в конец галереи. Главное фото не изменится."
         )
-        if self.instance.pk:
-            self.initial["display_order"] = self.instance.display_order + 1
-        else:
-            self.initial.setdefault("display_order", 1)
         self.fields["category"].queryset = Category.objects.all()
         self.fields["category"].label_from_instance = lambda category: category.localized_name
         self.fields["filter_options"].queryset = ProductFilterOption.objects.all()
@@ -181,42 +166,24 @@ class ProductEditorForm(forms.ModelForm):
         self.fields["image"].widget.attrs["accept"] = "image/jpeg,image/png,image/webp"
 
     def save(self, commit=True):
-        previous_image_name = (
-            self.instance.image.name
-            if self.instance.pk and self.instance.image
-            else ""
-        )
+        is_new = self.instance._state.adding
         product = super().save(commit=False)
-        product.display_order -= 1
         if commit:
+            if is_new:
+                max_order = Product.objects.aggregate(
+                    max_order=Max("display_order")
+                )["max_order"]
+                product.display_order = (
+                    max_order if max_order is not None else -1
+                ) + 1
             product.save()
             self.save_m2m()
             uploaded_images = list(self.cleaned_data.get("additional_images") or [])
             if uploaded_images:
-                next_order = product.gallery_images.count()
-                main_image_was_uploaded = bool(self.files.get("image"))
-                main_image_was_cleared = bool(self.data.get("image-clear"))
-                if (
-                    previous_image_name
-                    and not main_image_was_cleared
-                    and previous_image_name != product.image.name
-                ):
-                    ProductImage.objects.create(
-                        product=product,
-                        image=previous_image_name,
-                        display_order=next_order,
-                    )
-                    next_order += 1
-                if not main_image_was_uploaded:
-                    if previous_image_name == product.image.name and previous_image_name:
-                        ProductImage.objects.create(
-                            product=product,
-                            image=previous_image_name,
-                            display_order=next_order,
-                        )
-                        next_order += 1
-                    product.image = uploaded_images.pop(0)
-                    product.save(update_fields=("image",))
+                max_order = product.gallery_images.aggregate(
+                    max_order=Max("display_order")
+                )["max_order"]
+                next_order = (max_order if max_order is not None else -1) + 1
                 for offset, image in enumerate(uploaded_images):
                     ProductImage.objects.create(
                         product=product,

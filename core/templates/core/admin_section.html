@@ -198,7 +198,7 @@
                                 {% if section_kind == "product" %}
                                     <span class="site-content-existing-page">{{ item.category.localized_name }}</span>
                                     <h3>{{ item.localized_name }}</h3>
-                                    <small>{% if LANGUAGE_CODE == 'en' %}Display number{% else %}Номер отображения{% endif %}: {{ item.display_order|add:1 }} · {{ item.price|default:"—" }} ₽ · {% if item.is_active %}{% if LANGUAGE_CODE == 'en' %}Published{% else %}Опубликован{% endif %}{% else %}{% if LANGUAGE_CODE == 'en' %}Hidden{% else %}Скрыт{% endif %}{% endif %}</small>
+                                    <small>{{ item.price|default:"—" }} ₽ · {% if item.is_active %}{% if LANGUAGE_CODE == 'en' %}Published{% else %}Опубликован{% endif %}{% else %}{% if LANGUAGE_CODE == 'en' %}Hidden{% else %}Скрыт{% endif %}{% endif %}</small>
                                 {% elif section_kind == "category" %}
                                     <span class="site-content-existing-page">{{ item.slug }}</span>
                                     <h3>{{ item.localized_name }}</h3>

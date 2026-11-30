@@ -2608,12 +2608,12 @@ class AdminDashboardTests(TestCase):
                     "description": "",
                     "description_en": "",
                     "price": "120.00",
+                    "image": image_upload("main-product.png", "black"),
                     "image_url": "",
                     "additional_images": [
                         image_upload("gallery-first.png", "red"),
                         image_upload("gallery-second.png", "blue"),
                     ],
-                    "display_order": "1",
                     "is_active": "on",
                 },
             )
@@ -2624,7 +2624,11 @@ class AdminDashboardTests(TestCase):
                 reverse("admin_section_edit", args=("products", product.pk)),
             )
             self.assertTrue(product.image)
-            self.assertEqual(product.gallery_images.count(), 1)
+            self.assertEqual(
+                product.image.name,
+                "catalog/products/main-product.png",
+            )
+            self.assertEqual(product.gallery_images.count(), 2)
 
             response = self.client.post(
                 reverse("admin_section_edit", args=("products", product.pk)),
@@ -2639,7 +2643,6 @@ class AdminDashboardTests(TestCase):
                     "additional_images": [
                         image_upload("gallery-third.png", "green"),
                     ],
-                    "display_order": "1",
                     "is_active": "on",
                 },
             )
@@ -2650,9 +2653,17 @@ class AdminDashboardTests(TestCase):
             product.refresh_from_db()
             self.assertEqual(
                 product.image.name,
-                "catalog/products/gallery-third.png",
+                "catalog/products/main-product.png",
             )
-            self.assertEqual(product.gallery_images.count(), 2)
+            self.assertEqual(product.gallery_images.count(), 3)
+            self.assertEqual(
+                list(product.gallery_images.values_list("image", flat=True)),
+                [
+                    "catalog/products/gallery/gallery-first.png",
+                    "catalog/products/gallery/gallery-second.png",
+                    "catalog/products/gallery/gallery-third.png",
+                ],
+            )
 
             edit_response = self.client.get(
                 reverse("admin_section_edit", args=("products", product.pk))
@@ -2660,6 +2671,7 @@ class AdminDashboardTests(TestCase):
             self.assertContains(edit_response, 'multiple')
             self.assertContains(edit_response, "gallery-first.png")
             self.assertContains(edit_response, "gallery-second.png")
+            self.assertContains(edit_response, "gallery-third.png")
             self.assertContains(edit_response, "Удалить фото")
 
             image_to_remove = product.gallery_images.get(
@@ -2678,7 +2690,6 @@ class AdminDashboardTests(TestCase):
                     "price": str(product.price),
                     "image_url": product.image_url,
                     "remove_gallery_image": image_to_remove.pk,
-                    "display_order": "1",
                     "is_active": "on",
                 },
             )
@@ -2687,7 +2698,14 @@ class AdminDashboardTests(TestCase):
                 reverse("admin_section_edit", args=("products", product.pk)),
             )
             self.assertFalse(image_to_remove.image.storage.exists(removed_image_name))
-            self.assertEqual(product.gallery_images.count(), 1)
+            self.assertEqual(product.gallery_images.count(), 2)
+            self.assertEqual(
+                list(product.gallery_images.values_list("image", flat=True)),
+                [
+                    "catalog/products/gallery/gallery-second.png",
+                    "catalog/products/gallery/gallery-third.png",
+                ],
+            )
 
             detail_response = self.client.get(
                 reverse(
@@ -2695,10 +2713,10 @@ class AdminDashboardTests(TestCase):
                     args=(category.slug, product.slug),
                 )
             )
-            self.assertEqual(len(detail_response.context["product_images"]), 2)
-            self.assertContains(detail_response, "data-product-image-choice", count=2)
+            self.assertEqual(len(detail_response.context["product_images"]), 3)
+            self.assertContains(detail_response, "data-product-image-choice", count=3)
 
-    def test_product_admin_shows_saved_display_numbers(self):
+    def test_product_admin_keeps_order_without_showing_display_number(self):
         admin_user = get_user_model().objects.create_superuser(
             username="numbered_products_admin",
             email="numbered-products-admin@example.com",
@@ -2721,25 +2739,20 @@ class AdminDashboardTests(TestCase):
         response = self.client.get(reverse("admin_section", args=("products",)))
 
         self.assertEqual(response.status_code, 200)
-        for number in (1, 11, 21, 31):
-            with self.subTest(number=number):
-                self.assertContains(response, f"Номер отображения: {number}")
+        self.assertNotContains(response, "Номер отображения")
         self.assertNotContains(response, "site-content-existing-number")
         first_product = Product.objects.get(name="First product")
         edit_response = self.client.get(
             reverse("admin_section_edit", args=("products", first_product.pk))
         )
-        self.assertEqual(
-            edit_response.context["form"]["display_order"].value(),
-            1,
-        )
-        self.assertContains(edit_response, "Номер отображения")
+        self.assertNotIn("display_order", edit_response.context["form"].fields)
+        self.assertNotContains(edit_response, "Номер отображения")
         content = response.content.decode()
         self.assertLess(content.index("First product"), content.index("Second product"))
         self.assertLess(content.index("Second product"), content.index("Third product"))
         self.assertLess(content.index("Third product"), content.index("Fourth product"))
 
-    def test_product_display_number_is_one_based_on_create_and_edit(self):
+    def test_product_order_is_preserved_on_edit_and_appended_on_create(self):
         admin_user = get_user_model().objects.create_superuser(
             username="product_display_number_admin",
             email="product-display-number-admin@example.com",
@@ -2758,10 +2771,7 @@ class AdminDashboardTests(TestCase):
         )
         self.assertIn("description", edit_response.context["form"].fields)
         self.assertIn("description_en", edit_response.context["form"].fields)
-        self.assertEqual(
-            edit_response.context["form"]["display_order"].value(),
-            5,
-        )
+        self.assertNotIn("display_order", edit_response.context["form"].fields)
         response = self.client.post(
             reverse("admin_section_edit", args=("products", product.pk)),
             {
@@ -2772,7 +2782,6 @@ class AdminDashboardTests(TestCase):
                 "description_en": "",
                 "price": "",
                 "image_url": "",
-                "display_order": "2",
                 "is_active": "on",
                 "is_featured": "on",
             },
@@ -2782,7 +2791,27 @@ class AdminDashboardTests(TestCase):
             reverse("admin_section_edit", args=("products", product.pk)),
         )
         product.refresh_from_db()
-        self.assertEqual(product.display_order, 1)
+        self.assertEqual(product.display_order, 4)
+
+        response = self.client.post(
+            reverse("admin_section_new", args=("products",)),
+            {
+                "name": "Automatically ordered product",
+                "name_en": "",
+                "category": category.pk,
+                "description": "",
+                "description_en": "",
+                "price": "",
+                "image_url": "",
+                "is_active": "on",
+            },
+        )
+        created_product = Product.objects.get(name="Automatically ordered product")
+        self.assertRedirects(
+            response,
+            reverse("admin_section_edit", args=("products", created_product.pk)),
+        )
+        self.assertEqual(created_product.display_order, 5)
 
     def test_category_display_number_is_one_based_on_create_edit_and_list(self):
         admin_user = get_user_model().objects.create_superuser(
