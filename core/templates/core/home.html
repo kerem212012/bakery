@@ -121,7 +121,7 @@
                         <h2>{% if site_page_sections.catalog %}{{ site_page_sections.catalog.0.localized_section_title }}{% else %}{% if LANGUAGE_CODE == 'en' %}Calculator here{% else %}Калькулятор тут{% endif %}{% endif %}</h2>
                     </div>
                 </div>
-                <div class="catalog-grid">
+                <div class="home-catalog-grid">
                     {% for product in showcase_products %}
                         <article class="catalog-card">
                             {% if product.display_image_url %}

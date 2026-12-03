@@ -4629,7 +4629,7 @@ body.partnership-inquiry-open {
     padding-bottom: 48px;
 }
 
-.catalog-grid {
+.home-catalog-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 14px;
@@ -9082,7 +9082,7 @@ a.catalog-all-link:hover {
         padding-bottom: 10px;
     }
 
-    .catalog-grid {
+    .home-catalog-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 7px;
     }
