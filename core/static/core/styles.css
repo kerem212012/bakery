@@ -6268,8 +6268,8 @@ a.catalog-all-link:hover {
     font-family: var(--serif);
     font-size: clamp(29.1px, 2.2vw, 38.1px);
     font-weight: 600;
-    line-height: 0.95;
-    letter-spacing: -0.03em;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
 }
 
 .catalog-product-price {
