@@ -2267,6 +2267,7 @@ ADMIN_SECTION_CONFIG = {
         "view_perm": "catalog.view_product",
         "add_perm": "catalog.add_product",
         "change_perm": "catalog.change_product",
+        "delete_perm": "catalog.delete_product",
         "search_fields": ("name", "name_en", "category__name"),
         "title": ("Products", "Товары"),
         "add_title": ("Add a product", "Добавить товар"),
@@ -2289,6 +2290,7 @@ ADMIN_SECTION_CONFIG = {
         "view_perm": "catalog.view_productfilteroption",
         "add_perm": "catalog.add_productfilteroption",
         "change_perm": "catalog.change_productfilteroption",
+        "delete_perm": "catalog.delete_productfilteroption",
         "search_fields": (
             "label",
             "label_en",
@@ -2478,10 +2480,17 @@ def admin_section_delete(request, section, object_id):
 
     instance = get_object_or_404(config["model"], pk=object_id)
     instance.delete()
-    messages.success(
-        request,
-        "Feedback deleted." if request.LANGUAGE_CODE == "en" else "Обращение удалено.",
-    )
+    if section == "products":
+        message = "Product deleted." if request.LANGUAGE_CODE == "en" else "Товар удалён."
+    elif section == "filters":
+        message = (
+            "Filter parameter deleted."
+            if request.LANGUAGE_CODE == "en"
+            else "Параметр фильтра удалён."
+        )
+    else:
+        message = "Feedback deleted." if request.LANGUAGE_CODE == "en" else "Обращение удалено."
+    messages.success(request, message)
     if request.POST.get("return_to_manager") == "1" and section == "messages":
         return redirect("manager_dashboard")
     return redirect("admin_section", section=section)

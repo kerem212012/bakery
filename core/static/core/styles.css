@@ -5029,6 +5029,15 @@ a.catalog-all-link:hover {
     border-radius: 6px;
 }
 
+.calculator-option-cards {
+    display: grid;
+    gap: 8px;
+}
+
+.calculator-generic-options {
+    grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+}
+
 .shape-heart {
     color: #87523b;
 }

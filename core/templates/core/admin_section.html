@@ -222,7 +222,19 @@
                                     <span class="admin-record-status">{{ item.get_status_display }}</span>
                                 {% endif %}
                             </div>
-                            {% if section_kind == "customer" %}
+                            {% if section_kind == "product" or section_kind == "filter" %}
+                                <div class="admin-record-actions">
+                                    {% if can_change %}
+                                        <a class="admin-dashboard-site-link" href="{% url 'admin_section_edit' section item.pk %}">{% if LANGUAGE_CODE == 'en' %}Open{% else %}Открыть{% endif %}</a>
+                                    {% endif %}
+                                    {% if can_delete %}
+                                        <form method="post" action="{% url 'admin_section_delete' section item.pk %}" onsubmit="return confirm('{% if LANGUAGE_CODE == 'en' %}Delete this {% if section_kind == "product" %}product{% else %}filter parameter{% endif %}? This cannot be undone.{% else %}Удалить {% if section_kind == "product" %}этот товар{% else %}этот параметр фильтра{% endif %}? Это действие нельзя отменить.{% endif %}')">
+                                            {% csrf_token %}
+                                            <button class="admin-dashboard-site-link admin-record-action-delete" type="submit">{% if LANGUAGE_CODE == 'en' %}Delete{% else %}Удалить{% endif %}</button>
+                                        </form>
+                                    {% endif %}
+                                </div>
+                            {% elif section_kind == "customer" %}
                                 <a class="admin-dashboard-site-link" href="{% url 'admin_section_edit' section item.pk %}">{% if LANGUAGE_CODE == 'en' %}View{% else %}Просмотр{% endif %}</a>
                             {% elif section_kind == "message" %}
                                 <div class="admin-record-actions">

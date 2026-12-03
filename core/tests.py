@@ -3121,6 +3121,70 @@ class AdminDashboardTests(TestCase):
         feedback.refresh_from_db()
         self.assertEqual(feedback.status, FeedbackSubmission.Status.RESOLVED)
 
+    def test_product_can_be_deleted_from_admin_with_delete_permission(self):
+        admin_user = get_user_model().objects.create_user(
+            username="product_delete_admin",
+            email="product-delete-admin@example.com",
+            is_staff=True,
+            is_superuser=True,
+        )
+        category = Category.objects.create(name="Product deletion category")
+        product = Product.objects.create(
+            name="Product to delete",
+            category=category,
+        )
+        delete_url = reverse(
+            "admin_section_delete",
+            args=("products", product.pk),
+        )
+        list_url = reverse("admin_section", args=("products",))
+        self.client.force_login(admin_user)
+
+        list_response = self.client.get(list_url)
+        self.assertContains(list_response, "Удалить")
+        self.assertContains(list_response, delete_url)
+        self.assertEqual(self.client.get(delete_url).status_code, 405)
+        self.assertTrue(Product.objects.filter(pk=product.pk).exists())
+
+        response = self.client.post(delete_url)
+
+        self.assertRedirects(response, list_url, fetch_redirect_response=False)
+        self.assertFalse(Product.objects.filter(pk=product.pk).exists())
+        self.assertContains(self.client.get(list_url), "Товар удалён.")
+
+    def test_filter_parameter_can_be_deleted_from_admin_with_delete_permission(self):
+        admin_user = get_user_model().objects.create_user(
+            username="filter_delete_admin",
+            email="filter-delete-admin@example.com",
+            is_staff=True,
+            is_superuser=True,
+        )
+        filter_option = ProductFilterOption.objects.create(
+            filter_type=ProductFilterOption.FilterType.SIZE,
+            value="small",
+            label="Small",
+        )
+        delete_url = reverse(
+            "admin_section_delete",
+            args=("filters", filter_option.pk),
+        )
+        list_url = reverse("admin_section", args=("filters",))
+        self.client.force_login(admin_user)
+
+        list_response = self.client.get(list_url)
+        self.assertContains(list_response, "Удалить")
+        self.assertContains(list_response, delete_url)
+        self.assertEqual(self.client.get(delete_url).status_code, 405)
+        self.assertTrue(ProductFilterOption.objects.filter(pk=filter_option.pk).exists())
+
+        response = self.client.post(delete_url)
+
+        self.assertRedirects(response, list_url, fetch_redirect_response=False)
+        self.assertFalse(
+            ProductFilterOption.objects.filter(pk=filter_option.pk).exists()
+        )
+        self.assertContains(self.client.get(list_url), "Параметр фильтра удалён.")
+
     def test_feedback_can_be_deleted_from_admin_with_delete_permission(self):
         admin_user = get_user_model().objects.create_user(
             username="feedback_delete_admin",
@@ -3784,7 +3848,9 @@ class AdminDashboardTests(TestCase):
                 )
 
                 home = self.client.get(reverse("home"))
-                self.assertContains(home, f'src="{option_image.image.url}"')
+                self.assertContains(home, option_image.image.url)
+                self.assertContains(home, "calculator-option-cards")
+                self.assertContains(home, "image.src = option.image_url")
 
                 settings_page = self.client.get(calculator_url)
                 self.assertContains(settings_page, f'src="{option_image.image.url}"')
