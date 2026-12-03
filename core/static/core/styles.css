@@ -6983,6 +6983,21 @@ a.catalog-all-link:hover {
     }
 
 @media (max-width: 760px), (pointer: coarse) {
+    .catalog-page .catalog-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .catalog-page .catalog-grid .catalog-product-card {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .catalog-page .catalog-grid .catalog-product-image-wrap {
+        height: auto;
+        min-height: 0;
+        aspect-ratio: 1.35;
+    }
+
     .catalog-sidebar {
         order: 4;
         padding-top: 0;

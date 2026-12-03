@@ -11,20 +11,22 @@
         const catalogGrid = document.querySelector(".catalog-grid");
         const catalogViewButtons = document.querySelectorAll("[data-catalog-view]");
 
-        catalogViewButtons.forEach((button) => {
-            button.addEventListener("click", () => {
-                const isListView = button.dataset.catalogView === "list";
-                catalogGrid.classList.toggle("is-list-view", isListView);
-                catalogViewButtons.forEach((viewButton) => {
-                    const isActive = viewButton === button;
-                    viewButton.classList.toggle("is-active", isActive);
-                    viewButton.setAttribute("aria-pressed", String(isActive));
-                });
+        const setCatalogView = (view) => {
+            const isListView = view === "list";
+            catalogGrid.classList.toggle("is-list-view", isListView);
+            catalogViewButtons.forEach((button) => {
+                const isActive = button.dataset.catalogView === view;
+                button.classList.toggle("is-active", isActive);
+                button.setAttribute("aria-pressed", String(isActive));
             });
+        };
+
+        catalogViewButtons.forEach((button) => {
+            button.addEventListener("click", () => setCatalogView(button.dataset.catalogView));
         });
 
         if (catalogGrid && window.matchMedia("(max-width: 760px), (pointer: coarse)").matches) {
-            document.querySelector('[data-catalog-view="list"]')?.click();
+            setCatalogView("list");
         }
 
         const formatPrice = (amount) => new Intl.NumberFormat(document.documentElement.lang === "en" ? "en-US" : "ru-RU", {
