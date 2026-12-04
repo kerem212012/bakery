@@ -304,6 +304,17 @@ class ImageOptimizationTests(TestCase):
                     self.assertEqual(optimized_image.format, "WEBP")
                     self.assertLessEqual(max(optimized_image.size), 1600)
 
+    def test_large_jpeg_without_frame_metadata_is_optimized(self):
+        source_image = Image.effect_noise((2200, 1400), 100).convert("RGB")
+        source_buffer = BytesIO()
+        source_image.save(source_buffer, format="JPEG", quality=95)
+        content = SimpleUploadedFile("large-photo.jpg", source_buffer.getvalue())
+
+        optimized = optimize_image("catalog/products/large-photo.jpg", content)
+
+        self.assertIsNotNone(optimized)
+        self.assertTrue(optimized[0].endswith(".webp"))
+
     def test_small_uploads_and_private_attachments_keep_original_format(self):
         small_buffer = BytesIO()
         Image.new("RGB", (8, 8), color="red").save(small_buffer, format="PNG")

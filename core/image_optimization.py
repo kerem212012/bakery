@@ -34,7 +34,9 @@ def optimize_image(name, content):
         needs_compression = (
             original_size is None or original_size > MIN_IMAGE_SIZE_BYTES
         )
-        if source.n_frames == 1 and (needs_resize or needs_compression):
+        if getattr(source, "n_frames", 1) == 1 and (
+            needs_resize or needs_compression
+        ):
             image = ImageOps.exif_transpose(source)
             has_alpha = "A" in image.getbands() or "transparency" in image.info
             image = image.convert("RGBA" if has_alpha else "RGB")
