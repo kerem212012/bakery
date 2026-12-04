@@ -70,6 +70,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'core.middleware.CacheInvalidationMiddleware',
 ]
 
 if DEBUG:
@@ -127,6 +128,32 @@ DATABASES = {
         conn_health_checks=True,
     )
 }
+
+CACHE_URL = os.environ.get("CACHE_URL", "locmem://").strip()
+if CACHE_URL.startswith(("redis://", "rediss://")):
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": CACHE_URL,
+            "KEY_PREFIX": "bakery",
+            "TIMEOUT": 300,
+            "OPTIONS": {
+                "socket_connect_timeout": 2,
+                "socket_timeout": 2,
+            },
+        }
+    }
+elif CACHE_URL == "locmem://":
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "bakery-local-cache",
+        }
+    }
+else:
+    raise ImproperlyConfigured(
+        "CACHE_URL must use redis://, rediss://, or locmem://."
+    )
 
 
 # Password validation

@@ -39,6 +39,7 @@ from .calculator import (
     localized_choices,
     normalize_calculator_pricing,
 )
+from .cache import cache_public_page
 from .email_utils import send_order_confirmation_email
 from .forms import (
     AdminFeedbackStatusForm,
@@ -2774,6 +2775,7 @@ def manager_update_order_status(request, order_id):
     return redirect("manager_dashboard")
 
 
+@cache_public_page
 def home(request):
     calculator_settings = CalculatorSettings.objects.order_by(
         "-updated_at", "-pk"
@@ -3015,18 +3017,22 @@ def home(request):
     return render(request, "core/home.html", context)
 
 
+@cache_public_page
 def about(request):
     return render(request, "core/about.html")
 
 
+@cache_public_page
 def corporate(request):
     return render(request, "core/corporate.html")
 
 
+@cache_public_page
 def business_clients(request):
     return render(request, "core/business_clients.html")
 
 
+@cache_public_page
 def contacts(request):
     return render(request, "core/contacts.html")
 
@@ -3051,6 +3057,7 @@ LEGAL_DOCUMENTS = {
 }
 
 
+@cache_public_page
 def legal_document(request, document):
     legal_document = LEGAL_DOCUMENTS.get(document)
     if legal_document is None:
@@ -3062,6 +3069,7 @@ def legal_document(request, document):
     )
 
 
+@cache_public_page
 def feedback(request):
     form = FeedbackForm(request.POST or None)
     if request.method == "POST":
@@ -3131,10 +3139,12 @@ def quick_feedback(request):
     )
 
 
+@cache_public_page
 def delivery(request):
     return render(request, "core/delivery.html")
 
 
+@cache_public_page
 def packaging(request):
     return render(request, "core/packaging.html")
 
@@ -3226,6 +3236,7 @@ def _get_faq_items(request):
     return faq_items
 
 
+@cache_public_page
 def faq(request):
     return render(
         request,

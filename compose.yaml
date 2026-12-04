@@ -17,6 +17,27 @@ services:
       retries: 10
       start_period: 10s
 
+  cache:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command:
+      [
+        "redis-server",
+        "--save",
+        "",
+        "--appendonly",
+        "no",
+        "--maxmemory",
+        "128mb",
+        "--maxmemory-policy",
+        "allkeys-lru",
+      ]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   web:
     build: .
     restart: unless-stopped
@@ -26,12 +47,15 @@ services:
       DATABASE_URL: ""
       POSTGRES_HOST: postgres
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      CACHE_URL: redis://cache:6379/1
     volumes:
       - bakery_media:/app/media
       - bakery_private_media:/app/private_media
       - bakery_static:/app/staticfiles
     depends_on:
       postgres:
+        condition: service_healthy
+      cache:
         condition: service_healthy
 
   nginx:

@@ -1,3 +1,6 @@
+from django.core.cache import cache
+from django.db import connection
+
 from .models import (
     HomeHeroSlide,
     SiteContentBlock,
@@ -33,9 +36,27 @@ PRIVATE_VIEW_NAMES = {
     "manager_update_order_status",
 }
 
+SITE_CONTEXT_CACHE_SECONDS = 60
+
 
 def site_content_blocks(request):
     match = getattr(request, "resolver_match", None)
+    if connection.in_atomic_block:
+        return _build_site_content_context(match)
+
+    cache_key = (
+        f"site-context:{match.view_name}"
+        if match
+        else "site-context:unresolved"
+    )
+    return cache.get_or_set(
+        cache_key,
+        lambda: _build_site_content_context(match),
+        timeout=SITE_CONTEXT_CACHE_SECONDS,
+    )
+
+
+def _build_site_content_context(match):
     site_favicon = SiteFavicon.objects.filter(pk=1).first()
     if not match or match.view_name in PRIVATE_VIEW_NAMES:
         return {
@@ -81,9 +102,11 @@ def site_content_blocks(request):
     )
     return {
         "site_favicon": site_favicon,
-        "site_content_blocks": SiteContentBlock.objects.filter(
-            is_active=True,
-            page__in=pages,
+        "site_content_blocks": tuple(
+            SiteContentBlock.objects.filter(
+                is_active=True,
+                page__in=pages,
+            )
         ),
         "site_page_content": (
             SitePageContent.objects.filter(page=page).first()
@@ -91,7 +114,7 @@ def site_content_blocks(request):
             else None
         ),
         "site_home_hero_slides": (
-            HomeHeroSlide.objects.filter(is_active=True)
+            tuple(HomeHeroSlide.objects.filter(is_active=True))
             if page == SiteContentBlock.Page.HOME
             else ()
         ),
@@ -103,9 +126,11 @@ def site_content_blocks(request):
         "site_page_sections": page_sections,
         "site_home_about_configured": home_about_configured,
         "site_about_stats_configured": about_stats_configured,
-        "site_footer_contacts": SitePageSection.objects.filter(
-            page=SitePageSection.Page.CONTACTS,
-            group="details",
-            is_active=True,
-        ).order_by("display_order", "pk"),
+        "site_footer_contacts": tuple(
+            SitePageSection.objects.filter(
+                page=SitePageSection.Page.CONTACTS,
+                group="details",
+                is_active=True,
+            ).order_by("display_order", "pk")
+        ),
     }

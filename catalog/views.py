@@ -11,6 +11,7 @@ from django.utils.translation import get_language
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
+from core.cache import cache_public_page
 from core.calculator import DELIVERY_COSTS
 from core.email_utils import send_order_confirmation_email
 from core.models import Preorder, PreorderAttachment
@@ -319,6 +320,7 @@ def clear_cart(request):
     request.session.pop(CART_SESSION_KEY, None)
     return redirect("catalog:cart")
 
+@cache_public_page
 def category_list(request):
     filter_form = CatalogFilterForm(request.GET or None)
     products = Product.objects.filter(
@@ -450,6 +452,7 @@ def category_list(request):
     )
 
 
+@cache_public_page
 def category_overview(request):
     categories = Category.objects.filter(is_active=True).annotate(
         active_product_count=Count("products", filter=Q(products__is_active=True))
@@ -493,6 +496,7 @@ def toggle_favorite(request, product_id):
     return redirect(redirect_to)
 
 
+@cache_public_page
 def category_detail(request, slug):
     category = get_object_or_404(Category, slug=slug, is_active=True)
     products = category.products.filter(is_active=True)
@@ -507,6 +511,7 @@ def category_detail(request, slug):
     )
 
 
+@cache_public_page
 def product_detail(request, category_slug, product_slug):
     category = get_object_or_404(Category, slug=category_slug, is_active=True)
     product = get_object_or_404(

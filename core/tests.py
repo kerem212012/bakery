@@ -6,15 +6,21 @@ from tempfile import TemporaryDirectory
 
 from django.contrib.auth import get_user_model
 from django.conf import settings
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import AnonymousUser, Permission
+from django.db import connection
 from django import forms
-from django.test import TestCase, override_settings
+from django.http import HttpResponse
+from django.test import RequestFactory, TestCase, TransactionTestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from PIL import Image
 
 from catalog.models import Category, Product, ProductFilterOption, ProductImage
 from .calculator import calculate_quote
+from .cache import cache_public_page
+from .middleware import CacheInvalidationMiddleware
 from .forms import CalculatorPricingForm, CatalogPromoCardForm
 from .models import (
     CalculatorOptionImage,
@@ -129,6 +135,146 @@ class SiteContentDjangoAdminTests(TestCase):
                 homepage_response,
                 f'href="{favicon.image.url}?v=',
             )
+
+
+@override_settings(
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "site-context-cache-tests",
+        }
+    }
+)
+class SiteContentCacheTests(TransactionTestCase):
+    def setUp(self):
+        cache.clear()
+        self.page_content = SitePageContent.objects.create(
+            page=SitePageContent.Page.ABOUT,
+            title="Original cached title",
+        )
+
+    def tearDown(self):
+        cache.clear()
+
+    def test_site_context_is_cached_and_invalidated_when_content_changes(self):
+        with CaptureQueriesContext(connection) as first_queries:
+            first_response = self.client.get(reverse("about"))
+        self.assertContains(first_response, "Original cached title")
+        self.assertTrue(
+            any("core_sitepagecontent" in query["sql"] for query in first_queries)
+        )
+
+        with CaptureQueriesContext(connection) as cached_queries:
+            cached_response = self.client.get(reverse("about"))
+        self.assertContains(cached_response, "Original cached title")
+        self.assertFalse(
+            any("core_sitepagecontent" in query["sql"] for query in cached_queries)
+        )
+
+        self.page_content.title = "Updated cached title"
+        self.page_content.save(update_fields=("title", "updated_at"))
+
+        refreshed_response = self.client.get(reverse("about"))
+        self.assertContains(refreshed_response, "Updated cached title")
+
+
+@override_settings(
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "public-page-cache-tests",
+        }
+    }
+)
+class PublicPageCacheTests(TransactionTestCase):
+    def setUp(self):
+        cache.clear()
+        self.factory = RequestFactory()
+        self.calls = []
+
+        def public_view(request):
+            self.calls.append(request.method)
+            return HttpResponse(request.COOKIES.get("sessionid", "anonymous"))
+
+        self.view = cache_public_page(public_view)
+
+    def tearDown(self):
+        cache.clear()
+
+    def test_public_page_cache_varies_by_cookie_and_skips_posts(self):
+        first_request = self.factory.get("/public/")
+        first_request.COOKIES["sessionid"] = "visitor-one"
+        first_request.user = AnonymousUser()
+        self.assertEqual(self.view(first_request).content, b"visitor-one")
+
+        repeated_request = self.factory.get("/public/")
+        repeated_request.COOKIES["sessionid"] = "visitor-one"
+        repeated_request.user = AnonymousUser()
+        self.assertEqual(self.view(repeated_request).content, b"visitor-one")
+
+        other_visitor_request = self.factory.get("/public/")
+        other_visitor_request.COOKIES["sessionid"] = "visitor-two"
+        other_visitor_request.user = AnonymousUser()
+        self.assertEqual(self.view(other_visitor_request).content, b"visitor-two")
+
+        post_request = self.factory.post("/public/")
+        post_request.COOKIES["sessionid"] = "visitor-one"
+        post_request.user = AnonymousUser()
+        self.view(post_request)
+
+        self.assertEqual(self.calls, ["GET", "GET", "POST"])
+
+    def test_response_with_new_csrf_cookie_is_not_shared(self):
+        calls = []
+
+        def form_view(request):
+            calls.append(None)
+            response = HttpResponse("form")
+            response.set_cookie("csrftoken", f"token-{len(calls)}")
+            return response
+
+        cached_view = cache_public_page(form_view)
+        first_request = self.factory.get("/form/")
+        first_request.user = AnonymousUser()
+        second_request = self.factory.get("/form/")
+        second_request.user = AnonymousUser()
+
+        first_response = cached_view(first_request)
+        second_response = cached_view(second_request)
+
+        self.assertNotEqual(
+            first_response.cookies["csrftoken"].value,
+            second_response.cookies["csrftoken"].value,
+        )
+        self.assertEqual(len(calls), 2)
+
+    def test_unsafe_request_invalidates_public_page_cache(self):
+        calls = []
+
+        def public_view(request):
+            calls.append(None)
+            return HttpResponse(str(len(calls)))
+
+        cached_view = cache_public_page(public_view)
+        first_request = self.factory.get("/public/")
+        first_request.COOKIES["sessionid"] = "visitor"
+        first_request.user = AnonymousUser()
+        self.assertEqual(cached_view(first_request).content, b"1")
+
+        repeated_request = self.factory.get("/public/")
+        repeated_request.COOKIES["sessionid"] = "visitor"
+        repeated_request.user = AnonymousUser()
+        self.assertEqual(cached_view(repeated_request).content, b"1")
+
+        middleware = CacheInvalidationMiddleware(lambda request: HttpResponse())
+        post_request = self.factory.post("/cart/add/")
+        post_request.COOKIES["sessionid"] = "visitor"
+        middleware(post_request)
+
+        updated_request = self.factory.get("/public/")
+        updated_request.COOKIES["sessionid"] = "visitor"
+        updated_request.user = AnonymousUser()
+        self.assertEqual(cached_view(updated_request).content, b"2")
 
 
 class AdminDashboardTests(TestCase):
