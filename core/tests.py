@@ -9,14 +9,18 @@ from django.conf import settings
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.contrib.auth.models import AnonymousUser, Permission
+from django.core.files.storage import FileSystemStorage
 from django.db import connection
 from django import forms
 from django.http import HttpResponse
+from django.core.management import call_command
 from django.test import RequestFactory, TestCase, TransactionTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from PIL import Image
 
+from core.image_optimization import optimize_image
+from core.storage import OptimizedImageStorage
 from catalog.models import Category, Product, ProductFilterOption, ProductImage
 from .calculator import calculate_quote
 from .cache import cache_public_page
@@ -275,6 +279,65 @@ class PublicPageCacheTests(TransactionTestCase):
         updated_request.COOKIES["sessionid"] = "visitor"
         updated_request.user = AnonymousUser()
         self.assertEqual(cached_view(updated_request).content, b"2")
+
+
+class ImageOptimizationTests(TestCase):
+    def test_large_public_upload_is_stored_as_smaller_webp(self):
+        source_image = Image.effect_noise((2200, 1400), 100).convert("RGB")
+        source_buffer = BytesIO()
+        source_image.save(source_buffer, format="PNG")
+        source_content = source_buffer.getvalue()
+
+        with TemporaryDirectory() as media_root, override_settings(
+            MEDIA_ROOT=media_root
+        ):
+            storage = OptimizedImageStorage()
+            stored_name = storage.save(
+                "catalog/products/large-photo.png",
+                SimpleUploadedFile("large-photo.png", source_content),
+            )
+
+            self.assertTrue(stored_name.endswith(".webp"))
+            self.assertLess(storage.size(stored_name), len(source_content))
+            with storage.open(stored_name) as stored_file:
+                with Image.open(stored_file) as optimized_image:
+                    self.assertEqual(optimized_image.format, "WEBP")
+                    self.assertLessEqual(max(optimized_image.size), 1600)
+
+    def test_small_uploads_and_private_attachments_keep_original_format(self):
+        small_buffer = BytesIO()
+        Image.new("RGB", (8, 8), color="red").save(small_buffer, format="PNG")
+        content = SimpleUploadedFile("small.png", small_buffer.getvalue())
+
+        self.assertIsNone(optimize_image("catalog/products/small.png", content))
+        self.assertIsNone(optimize_image("preorders/1/attachment.png", content))
+
+    def test_existing_media_command_updates_model_and_keeps_original(self):
+        source_image = Image.effect_noise((2200, 1400), 100).convert("RGB")
+        source_buffer = BytesIO()
+        source_image.save(source_buffer, format="PNG")
+
+        with TemporaryDirectory() as media_root, override_settings(
+            MEDIA_ROOT=media_root
+        ):
+            original_storage = FileSystemStorage(location=media_root)
+            original_name = original_storage.save(
+                "catalog/products/legacy.png",
+                SimpleUploadedFile("legacy.png", source_buffer.getvalue()),
+            )
+            category = Category.objects.create(name="Legacy image category")
+            product = Product.objects.create(
+                name="Legacy image product",
+                category=category,
+                image=original_name,
+            )
+
+            call_command("optimize_media", verbosity=0)
+
+            product.refresh_from_db()
+            self.assertTrue(product.image.name.endswith(".webp"))
+            self.assertTrue(original_storage.exists(original_name))
+            self.assertTrue(original_storage.exists(product.image.name))
 
 
 class AdminDashboardTests(TestCase):
