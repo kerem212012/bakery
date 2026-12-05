@@ -269,6 +269,7 @@
                     <p class="catalog-empty catalog-empty-wide">{% if LANGUAGE_CODE == 'en' %}No products match the selected filters.{% else %}По выбранным фильтрам товары не найдены.{% endif %}</p>
                 {% endfor %}
             </div>
+            {% include "catalog/_product_pagination.html" %}
         </div>
     </section>
     <script>

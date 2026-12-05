@@ -268,6 +268,35 @@ class CatalogPageTests(TestCase):
         self.assertContains(response, "Пряники с логотипом")
         self.assertContains(response, reverse("business_clients"))
 
+    def test_catalog_paginates_products_and_preserves_filters(self):
+        for index in range(12):
+            Product.objects.create(
+                name=f"Pagination {index:02}",
+                category=self.category,
+                is_active=True,
+            )
+
+        response = self.client.get(
+            reverse("catalog:category_list"),
+            {"categories": self.category.pk, "sort": "name"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["page_obj"].paginator.per_page, 12)
+        self.assertEqual(len(response.context["products"]), 12)
+        self.assertContains(
+            response,
+            f"?categories={self.category.pk}&amp;sort=name&amp;page=2",
+        )
+
+        second_page = self.client.get(
+            reverse("catalog:category_list"),
+            {"categories": self.category.pk, "sort": "name", "page": 2},
+        )
+
+        self.assertEqual(second_page.context["page_obj"].number, 2)
+        self.assertEqual(len(second_page.context["products"]), 1)
+
     def test_catalog_category_filters_keep_product_counts_on_the_same_row(self):
         response = self.client.get(reverse("catalog:category_list"))
 
@@ -647,6 +676,26 @@ class CatalogPageTests(TestCase):
         self.assertContains(response, "1490.00 ₽")
         self.assertNotContains(response, "Товар другой категории")
         self.assertNotContains(response, "Скрытый товар")
+
+    def test_category_page_paginates_its_products(self):
+        for index in range(12):
+            Product.objects.create(
+                name=f"Pagination {index:02}",
+                category=self.category,
+                is_active=True,
+            )
+
+        first_page = self.client.get(
+            reverse("catalog:category_detail", args=[self.category.slug])
+        )
+        second_page = self.client.get(
+            reverse("catalog:category_detail", args=[self.category.slug]),
+            {"page": 2},
+        )
+
+        self.assertEqual(len(first_page.context["products"]), 12)
+        self.assertEqual(second_page.context["page_obj"].number, 2)
+        self.assertEqual(len(second_page.context["products"]), 1)
 
     def test_inactive_category_is_not_accessible(self):
         inactive_category = Category.objects.create(

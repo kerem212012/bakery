@@ -6116,6 +6116,28 @@ a.catalog-all-link:hover {
     gap: 20px 16px;
 }
 
+.catalog-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin-top: 24px;
+    color: var(--ink);
+    font-size: 14px;
+}
+
+.catalog-pagination a {
+    padding: 8px 14px;
+    border: 1px solid rgba(92, 68, 51, 0.16);
+    border-radius: 999px;
+    color: inherit;
+    text-decoration: none;
+}
+
+.catalog-pagination a:hover {
+    background: #f1e4d8;
+}
+
 .catalog-grid.is-list-view {
     grid-template-columns: 1fr;
 }

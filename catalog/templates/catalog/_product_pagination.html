@@ -1,0 +1,11 @@
+{% if page_obj.has_other_pages %}
+    <nav class="catalog-pagination" aria-label="{% if LANGUAGE_CODE == 'en' %}Product pages{% else %}Страницы товаров{% endif %}">
+        {% if page_obj.has_previous %}
+            <a href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">{% if LANGUAGE_CODE == 'en' %}Previous{% else %}Назад{% endif %}</a>
+        {% endif %}
+        <span>{% if LANGUAGE_CODE == 'en' %}Page{% else %}Страница{% endif %} {{ page_obj.number }} {% if LANGUAGE_CODE == 'en' %}of{% else %}из{% endif %} {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+            <a href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}">{% if LANGUAGE_CODE == 'en' %}Next{% else %}Вперёд{% endif %}</a>
+        {% endif %}
+    </nav>
+{% endif %}

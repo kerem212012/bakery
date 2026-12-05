@@ -1,6 +1,7 @@
 from decimal import Decimal, ROUND_HALF_UP
 
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.db import connection
 from django.db.models import Count, F, Q
 from django.db import transaction
@@ -32,6 +33,16 @@ from .models import Category, Product, ProductFilterOption
 
 CART_SESSION_KEY = "cart"
 DEFAULT_PRODUCT_PRICE = Decimal("1490")
+PRODUCTS_PER_PAGE = 12
+
+
+def _paginate_products(request, products):
+    page_obj = Paginator(products, PRODUCTS_PER_PAGE).get_page(
+        request.GET.get("page")
+    )
+    query_params = request.GET.copy()
+    query_params.pop("page", None)
+    return page_obj, query_params.urlencode()
 
 
 def _session_cart(request):
@@ -395,6 +406,7 @@ def category_list(request):
     else:
         products = products.order_by("-is_featured", "display_order", "name")
 
+    page_obj, pagination_query = _paginate_products(request, products)
     categories = Category.objects.filter(is_active=True).annotate(
         active_product_count=Count("products", filter=Q(products__is_active=True))
     )
@@ -441,7 +453,9 @@ def category_list(request):
         {
             "categories": categories,
             "quick_categories": categories[:5],
-            "products": products,
+            "products": page_obj.object_list,
+            "page_obj": page_obj,
+            "pagination_query": pagination_query,
             "total_product_count": total_product_count,
             "filter_groups": filter_groups,
             "favorite_ids": get_favorite_ids(request),
@@ -500,12 +514,15 @@ def toggle_favorite(request, product_id):
 def category_detail(request, slug):
     category = get_object_or_404(Category, slug=slug, is_active=True)
     products = category.products.filter(is_active=True)
+    page_obj, pagination_query = _paginate_products(request, products)
     return render(
         request,
         "catalog/category_detail.html",
         {
             "category": category,
-            "products": products,
+            "products": page_obj.object_list,
+            "page_obj": page_obj,
+            "pagination_query": pagination_query,
             "favorite_ids": get_favorite_ids(request),
         },
     )

@@ -44,4 +44,5 @@
             <p class="catalog-empty">{% if LANGUAGE_CODE == 'en' %}There are no products in this category yet.{% else %}В этой категории пока нет товаров.{% endif %}</p>
         {% endfor %}
     </section>
+    {% include "catalog/_product_pagination.html" %}
 {% endblock %}

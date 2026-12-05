@@ -2996,7 +2996,7 @@ def home(request):
             is_active=True,
             is_featured=True,
             category__is_active=True,
-        ).select_related("category"),
+        ).select_related("category")[:8],
         "showcase_products": Product.objects.filter(
             is_active=True,
             category__is_active=True,

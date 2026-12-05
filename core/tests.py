@@ -5745,3 +5745,17 @@ class HomePageCatalogTests(TestCase):
         self.assertNotContains(response, '<span aria-hidden="true">↗</span>')
         self.assertNotContains(response, "Скрытая категория")
         self.assertNotContains(response, "Товар скрытой категории")
+
+    def test_homepage_limits_featured_products(self):
+        category = Category.objects.create(name="Подарочные наборы")
+        for index in range(9):
+            Product.objects.create(
+                name=f"Featured product {index}",
+                category=category,
+                is_featured=True,
+            )
+
+        response = self.client.get("/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["popular_products"]), 8)
