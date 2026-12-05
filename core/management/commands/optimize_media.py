@@ -24,6 +24,8 @@ class Command(BaseCommand):
                     **{field.name: ""}
                 ).iterator():
                     image = getattr(instance, field.name)
+                    if image.name.lower().endswith(".webp"):
+                        continue
                     original_size = image.size
                     with image.open("rb") as source:
                         optimized = optimize_image(image.name, source)
@@ -34,7 +36,7 @@ class Command(BaseCommand):
                     if image.storage.exists(optimized_name):
                         image.name = optimized_name
                     else:
-                        image.save(optimized_name, content, save=False)
+                        image.name = image.storage.save(optimized_name, content)
                     instance.save(update_fields=(field.name,))
                     optimized_count += 1
                     saved_bytes += original_size - content.size

@@ -347,6 +347,10 @@ class ImageOptimizationTests(TestCase):
 
             product.refresh_from_db()
             self.assertTrue(product.image.name.endswith(".webp"))
+            self.assertEqual(
+                product.image.name.count("catalog/products/"),
+                1,
+            )
             self.assertTrue(original_storage.exists(original_name))
             self.assertTrue(original_storage.exists(product.image.name))
 
