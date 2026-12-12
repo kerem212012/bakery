@@ -42,6 +42,14 @@ from .models import (
 
 
 class SiteContentDjangoAdminTests(TestCase):
+    def test_public_pages_request_search_engines_not_to_index_them(self):
+        response = self.client.get(reverse("home"))
+
+        self.assertContains(
+            response,
+            '<meta name="robots" content="noindex, follow">',
+        )
+
     def test_site_content_models_are_editable_in_django_admin(self):
         admin_user = get_user_model().objects.create_superuser(
             username="site_content_admin",
