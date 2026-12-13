@@ -49,6 +49,10 @@ class SiteContentDjangoAdminTests(TestCase):
             response,
             '<meta name="robots" content="noindex, follow">',
         )
+        self.assertContains(
+            response,
+            '<meta name="yandex" content="noindex, follow">',
+        )
 
     def test_site_content_models_are_editable_in_django_admin(self):
         admin_user = get_user_model().objects.create_superuser(
